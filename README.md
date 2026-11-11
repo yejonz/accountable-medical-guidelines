@@ -5,7 +5,8 @@ statements **apply** to **synthetic** patient records, and shows the patient fac
 conditions and assumptions behind each result. It is **not** a clinical decision or treatment
 system. All patient notes are fictional.
 
-Status: **Milestones 1–2** (offline formal solver, counterfactuals, missing-fact analysis). No LLM calls.
+Status: **Milestones 1–3**: offline formal solver, counterfactuals, missing-fact analysis, text extraction and
+explanations. The LLM components are optional and off by default; all tests run offline.
 
 ## Quick start
 
@@ -14,6 +15,8 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2              # JSON report
 .venv/bin/python -m medical_guidelines.cli --case E --rule ASCO-2.3 --format text
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2 --edit-weights '{"menopausal_status": 5, "adjuvant_chemo_recommended": 1}'
+.venv/bin/python -m medical_guidelines.cli --case K --rule ASCO-2.2 --extractor rules --format text   # from raw note text
+.venv/bin/python -m medical_guidelines.cli --eval-extraction --extractor rules                       # score vs gold
 .venv/bin/python -m medical_guidelines.cli --all                                 # every case x rule vs expected
 .venv/bin/python -m pytest -q
 .venv/bin/python scripts/build_fixtures.py                                       # regenerate fixtures/*.jsonl
@@ -34,7 +37,11 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 | `medical_guidelines/missing_facts.py` | Task B: uncertainty resolution for UNDETERMINED results |
 | `medical_guidelines/pipeline.py` | `analyze()` = decision + Task A + Task B (used by the CLI) |
 | `medical_guidelines/extraction.py` | `PatientExtractor` protocol + `GoldFixtureExtractor` (curated facts) |
-| `medical_guidelines/verbalize.py` | Template explanation that only renders report fields |
+| `medical_guidelines/extract_rules.py` | Deterministic registry-targeted extractor (negation, family history, assay conventions) |
+| `medical_guidelines/extract_llm.py` | Optional LLM extractor: schema-restricted to registry IDs; code verifies quotes and computes offsets |
+| `medical_guidelines/extraction_eval.py` | Extractor vs gold: slot accuracy, evidence precision/recall, downstream decision agreement |
+| `medical_guidelines/llm.py` | `LLMClient` protocol, `AnthropicClient` (Claude, structured outputs), `FakeLLMClient` |
+| `medical_guidelines/verbalize.py` | Template explanation, `check_faithfulness`, constrained LLM `explain()` with template fallback |
 | `medical_guidelines/cli.py` | CLI |
 | `scripts/build_fixtures.py` | Source of truth for synthetic notes + gold assertions (computes offsets) |
 | `fixtures/synthetic_cases.jsonl`, `fixtures/gold_assertions.jsonl` | Generated fixtures |
@@ -85,6 +92,30 @@ When the result is already determinate, it lists the unknowns that cannot change
 analysis is never counted as a counterfactual: in the CLI report, Case B's counterfactual is
 `NOT_ELIGIBLE` and its missing-fact analysis is `UNCERTAINTY_RESOLUTION`.
 
+**Extraction.** Every extractor implements `PatientExtractor` and may only emit registry predicate IDs.
+- **Rule-based extractor:** never uses sentences about relatives as patient evidence; handles
+  negation per pattern ("not enrolled", "no known contraindication"); leaves ambiguous findings
+  UNRESOLVED with their span (HER2 IHC 2+, perimenopausal, a contraindication not stated as "clear",
+  a single negative receptor).
+- **LLM extractor:** must return verbatim quotes. The code locates each quote and computes its offsets.
+  Items are rejected and logged when the quote is not in the note, appears more than once, or the value is
+  outside the domain. A predicate with no surviving item becomes UNRESOLVED.
+
+**Explanations.** `check_faithfulness` enforces the explanation contract:
+- the stated `Status:` must equal the solver's status;
+- no unqualified treatment directive, and "may" is never upgraded to "should";
+- every double-quoted span must be verbatim evidence or the rule paraphrase;
+- an unresolved predicate is never stated with a value.
+
+An LLM explanation that fails any check is replaced by the template, and the violations are logged.
+Every template explanation passes the checker (tested).
+
+**LLM usage.** Install with `pip install -e ".[llm]"`. Credentials come from the environment
+(`ANTHROPIC_API_KEY` or `ant auth login`), and keys are never committed. The default model is
+`claude-opus-5-5` with structured JSON output. Server-side refusal fallbacks are on
+(`fallbacks="default"`); pass `use_fallbacks=False` to disable them. The live test only runs with
+`RUN_LIVE_LLM=1`.
+
 **Statuses.** Input assertions can be `OBSERVED` (needs evidence spans and `DIRECT`/`INTERPRETED`
 kind; `INTERPRETED` needs a derivation), `IMPUTED` (only used if its named policy is enabled; none
 are by default; never overrides an observation), or `UNRESOLVED` (metadata only, never a solver
@@ -134,8 +165,9 @@ fact). `CONFLICT` is derived, not an input status.
 - **Conflict policy.** Should a non-pivotal conflict still block the headline status?
 - `adjuvant_chemo_recommended` is treated as an external clinician judgment, never derived.
 
-## Not yet built
+## Not yet built / caveats
 
-- **Milestone 3:** registry-driven text extractor (rules and/or LLM) implementing
-  `PatientExtractor`, evaluated against `gold_assertions.jsonl`; constrained LLM verbalizer.
+- **Extractor score is a development-set score.** The rule-based extractor scores 100% against gold
+  on the 13 fixtures, but it was written with those fixtures in view. Held-out cases come in Milestone 4.
+- **The LLM extractor and LLM verbalizer have only been tested with a fake client.** No live API runs yet.
 - **Milestone 4:** 20–30 case benchmark, direct-LLM baseline, metrics.
