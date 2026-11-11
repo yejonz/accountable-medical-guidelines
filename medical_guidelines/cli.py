@@ -45,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="score --extractor against gold assertions on every fixture case")
     p.add_argument("--llm-explain", action="store_true",
                    help="constrained LLM explanation (falls back to template if unfaithful)")
+    p.add_argument("--benchmark", action="store_true",
+                   help="run the Milestone 4 benchmark; writes results/benchmark_<extractor>[_baseline].{json,md}")
+    p.add_argument("--baseline", action="store_true", help="with --benchmark: also run the direct-LLM baseline")
     p.add_argument("--edit-weights", type=json.loads, default=None,
                    help='JSON map of predicate -> positive int edit cost for counterfactuals, '
                         'e.g. \'{"menopausal_status": 5}\'. Omitted predicates are not editable.')
@@ -58,6 +61,30 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     extractor = make_extractor(args.extractor)
+
+    if args.benchmark:
+        from pathlib import Path
+
+        from .benchmark import run_benchmark, to_markdown
+        client = None
+        if args.baseline or args.llm_explain:
+            from .llm import AnthropicClient
+            client = AnthropicClient()
+        baseline = None
+        if args.baseline:
+            from .baseline import DirectLLMBaseline
+            baseline = DirectLLMBaseline(client)
+        res = run_benchmark(cases, extractor=None if args.extractor == "gold" else extractor, baseline=baseline,
+                            explain_client=client if args.llm_explain else None)
+        out = Path(__file__).resolve().parents[1] / "results"
+        out.mkdir(exist_ok=True)
+        stem = f"benchmark_{args.extractor}" + ("_baseline" if args.baseline else "") + \
+               ("_llmexplain" if args.llm_explain else "")
+        (out / f"{stem}.json").write_text(json.dumps(res, indent=2, default=str) + "\n")
+        md = to_markdown(res)
+        (out / f"{stem}.md").write_text(md)
+        print(md)
+        return 0
 
     if args.eval_extraction:
         from .extraction_eval import evaluate_extractor

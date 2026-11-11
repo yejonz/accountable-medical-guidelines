@@ -5,8 +5,9 @@ statements **apply** to **synthetic** patient records, and shows the patient fac
 conditions and assumptions behind each result. It is **not** a clinical decision or treatment
 system. All patient notes are fictional.
 
-Status: **Milestones 1–3**: offline formal solver, counterfactuals, missing-fact analysis, text extraction and
-explanations. The LLM components are optional and off by default; all tests run offline.
+Status: **Milestones 1–4**, offline portions complete: formal solver, counterfactuals, missing-fact analysis,
+extraction, explanations, and a 29-case benchmark. The LLM components are built and tested with a fake client but
+have **not** been run against a live API yet.
 
 ## Quick start
 
@@ -17,6 +18,8 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2 --edit-weights '{"menopausal_status": 5, "adjuvant_chemo_recommended": 1}'
 .venv/bin/python -m medical_guidelines.cli --case K --rule ASCO-2.2 --extractor rules --format text   # from raw note text
 .venv/bin/python -m medical_guidelines.cli --eval-extraction --extractor rules                       # score vs gold
+.venv/bin/python -m medical_guidelines.cli --benchmark --extractor rules                            # writes results/
+.venv/bin/python -m medical_guidelines.cli --benchmark --extractor llm --baseline --llm-explain      # live API (costs money)
 .venv/bin/python -m medical_guidelines.cli --all                                 # every case x rule vs expected
 .venv/bin/python -m pytest -q
 .venv/bin/python scripts/build_fixtures.py                                       # regenerate fixtures/*.jsonl
@@ -42,8 +45,11 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 | `medical_guidelines/extraction_eval.py` | Extractor vs gold: slot accuracy, evidence precision/recall, downstream decision agreement |
 | `medical_guidelines/llm.py` | `LLMClient` protocol, `AnthropicClient` (Claude, structured outputs), `FakeLLMClient` |
 | `medical_guidelines/verbalize.py` | Template explanation, `check_faithfulness`, constrained LLM `explain()` with template fallback |
+| `medical_guidelines/baseline.py` | Direct-LLM baseline: same paraphrased excerpt, notes and label definitions; no solver |
+| `medical_guidelines/benchmark.py` | Component-wise metrics per split, failure attribution, markdown report |
 | `medical_guidelines/cli.py` | CLI |
 | `scripts/build_fixtures.py` | Source of truth for synthetic notes + gold assertions (computes offsets) |
+| `results/benchmark_rules.{md,json}` | Latest offline benchmark (rule-based extractor) |
 | `fixtures/synthetic_cases.jsonl`, `fixtures/gold_assertions.jsonl` | Generated fixtures |
 
 ## Semantics
@@ -139,6 +145,38 @@ fact). `CONFLICT` is derived, not an input status.
 | L | 2.3 in scope, enrolled in trial | NOT_APPLICABLE | NOT_APPLICABLE (exception engaged) |
 | M | 2.3 in scope, trial status missing | NOT_APPLICABLE | UNDETERMINED |
 
+## Benchmark (Milestone 4)
+
+The benchmark has 29 synthetic cases, giving 58 (case × rule) decisions:
+- **dev split (A–M):** used while developing the extractor.
+- **held-out split (N–AC):** gold labels were written and committed (`5522bf7`) before any extractor
+  was run on them. The held-out cases cover abbreviations, paraphrases, a "No ... yet" pending
+  decision, family-history traps, patient preference vs. clinician judgment, HER2 2+, perimenopausal
+  status, age with undocumented menopause, a non-pivotal stage conflict, a pivotal cross-note
+  menopause conflict, and a matched pair (relative vs. clear contraindication).
+
+Offline results (`results/benchmark_rules.md`):
+
+| Metric | dev | held-out |
+|---|---|---|
+| Decision accuracy, gold facts (formalization + solver) | 100% (26/26) | 100% (32/32) |
+| Decision accuracy, end-to-end with rule extractor | 100% (26/26) | 91% (29/32) |
+| Extraction slot accuracy / evidence precision / recall | 100 / 100 / 100% | 94 / 100 / 91% |
+| Conflict handling · missing-fact resolution · verified flip rate · template faithfulness | 100% each | 100% each |
+
+On held-out data, every extraction error is an **omission**: unusual phrasings such as
+"HER2 1+ by IHC", "adj chemo not indicated", "chemotherapy is recommended in the adjuvant setting"
+and "not participating in any clinical trial" were missed. There were no wrong or fabricated values,
+so every end-to-end error degrades to `UNDETERMINED` rather than a wrong determinate result. The
+extractor was deliberately **not** tuned on these cases.
+
+Two notes on what these numbers mean:
+- **The gold-facts accuracy checks consistency, not clinical correctness.** It shows that the
+  formalization reproduces the hand-written labels. The same people wrote the rules and the labels,
+  so both need clinical review.
+- **The direct-LLM baseline, the LLM extractor and the LLM explanations are implemented but have not
+  yet been run.** They need API credentials and spend money.
+
 ## Spec vs. handoff discrepancies (resolved toward the handoff / safety)
 
 1. The spec lists `unknown` inside the `stage` and `menopause` domains. The handoff says not to
@@ -167,7 +205,8 @@ fact). `CONFLICT` is derived, not an input status.
 
 ## Not yet built / caveats
 
-- **Extractor score is a development-set score.** The rule-based extractor scores 100% against gold
-  on the 13 fixtures, but it was written with those fixtures in view. Held-out cases come in Milestone 4.
-- **The LLM extractor and LLM verbalizer have only been tested with a fake client.** No live API runs yet.
-- **Milestone 4:** 20–30 case benchmark, direct-LLM baseline, metrics.
+- **Live LLM runs:** the direct-LLM baseline, the LLM extractor and the LLM explanations have only
+  been tested with `FakeLLMClient`.
+- **Mentor/clinical review** of the rule semantics, the assay conventions and all 29 expected labels.
+- **Extractor coverage:** the omissions found on the held-out split should be fixed only after
+  writing a fresh held-out set, so that the next score stays honest.
