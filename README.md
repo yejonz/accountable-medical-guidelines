@@ -5,7 +5,7 @@ statements **apply** to **synthetic** patient records, and shows the patient fac
 conditions and assumptions behind each result. It is **not** a clinical decision or treatment
 system. All patient notes are fictional.
 
-Status: **Milestone 1** (offline formal solver). No LLM calls.
+Status: **Milestones 1–2** (offline formal solver, counterfactuals, missing-fact analysis). No LLM calls.
 
 ## Quick start
 
@@ -13,6 +13,7 @@ Status: **Milestone 1** (offline formal solver). No LLM calls.
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2              # JSON report
 .venv/bin/python -m medical_guidelines.cli --case E --rule ASCO-2.3 --format text
+.venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2 --edit-weights '{"menopausal_status": 5, "adjuvant_chemo_recommended": 1}'
 .venv/bin/python -m medical_guidelines.cli --all                                 # every case x rule vs expected
 .venv/bin/python -m pytest -q
 .venv/bin/python scripts/build_fixtures.py                                       # regenerate fixtures/*.jsonl
@@ -29,6 +30,9 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 | `medical_guidelines/grounding.py` | Assertion layer: evidence-offset checks, conflict detection, UNRESOLVED/IMPUTED handling |
 | `medical_guidelines/smt.py` | Z3 compiler (Bool vars; enums as bounded Ints) |
 | `medical_guidelines/decision.py` | Three-way decision procedure, consistency checks with unsat cores, report assembly |
+| `medical_guidelines/counterfactuals.py` | Task A: strict known-fact edits via Z3 `Optimize` (MaxSMT) + re-verified flips |
+| `medical_guidelines/missing_facts.py` | Task B: uncertainty resolution for UNDETERMINED results |
+| `medical_guidelines/pipeline.py` | `analyze()` = decision + Task A + Task B (used by the CLI) |
 | `medical_guidelines/extraction.py` | `PatientExtractor` protocol + `GoldFixtureExtractor` (curated facts) |
 | `medical_guidelines/verbalize.py` | Template explanation that only renders report fields |
 | `medical_guidelines/cli.py` | CLI |
@@ -58,6 +62,28 @@ recommended" flag is produced:
   `statement_applies` (primary, = scope ∧ routine condition), and `exception_engaged`
   (= scope ∧ (trial ∨ contraindicated)). When the exception is engaged, the interpretation says
   explicitly that this is **not** a positive recommendation.
+
+**Strict counterfactuals (Task A).** These only run when the baseline is determinate
+(`APPLICABLE` or `NOT_APPLICABLE`). The goal is the opposite *determinate* result, so the
+constraint must hold for **every** completion of the remaining unknowns (`∀u. φ(x′,u)`, expanded
+over the finite domains). Just finding a model of φ is not enough: in Case G, editing HR alone
+would leave the result `UNDETERMINED`, so the answer is reported as `INFEASIBLE`.
+- **Hard constraints:** the rule formula, the domain axioms, and any known facts that are not editable.
+- **Soft constraints:** keep each editable fact unchanged, with cost = its weight. Weights default
+  to 1 for every rule predicate; `--edit-weights` overrides them, and omitted predicates are not editable.
+- **Output:** every minimum-cost edit set is listed. Each one is applied to a copy of the record as
+  `IMPUTED`/`COUNTERFACTUAL_EDIT` assertions and re-run through the normal decision procedure;
+  `verified_flip` is true only for the opposite determinate result.
+- **Testing:** the tests check the edit costs against brute-force enumeration on every determinate fixture.
+
+**Missing-fact analysis (Task B).** This only runs when the result is `UNDETERMINED`. It reports:
+- what happens if each single unresolved fact becomes known;
+- the minimal sets of facts that would always settle the result;
+- every completion and its outcome, marked hypothetical.
+
+When the result is already determinate, it lists the unknowns that cannot change it. This
+analysis is never counted as a counterfactual: in the CLI report, Case B's counterfactual is
+`NOT_ELIGIBLE` and its missing-fact analysis is `UNCERTAINTY_RESOLUTION`.
 
 **Statuses.** Input assertions can be `OBSERVED` (needs evidence spans and `DIRECT`/`INTERPRETED`
 kind; `INTERPRETED` needs a derivation), `IMPUTED` (only used if its named policy is enabled; none
@@ -103,13 +129,13 @@ fact). `CONFLICT` is derived, not an input status.
   0/1+ → negative, 3+ → positive. All of these are marked `INTERPRETED`.
 - **Contraindication evidence.** Is "no known contraindication" enough to set
   `chemo_contraindicated = False` (Cases D, L, M)?
+- **Counterfactual edit weights.** Uniform by default. Should clinician-judgment predicates
+  cost less to edit than biological ones?
 - **Conflict policy.** Should a non-pivotal conflict still block the headline status?
 - `adjuvant_chemo_recommended` is treated as an external clinician judgment, never derived.
 
 ## Not yet built
 
-- **Milestone 2:** MaxSMT minimum-edit counterfactuals with re-check / `verified_flip`, and
-  separate missing-fact resolution analysis. The report has a `counterfactuals: []` placeholder.
 - **Milestone 3:** registry-driven text extractor (rules and/or LLM) implementing
   `PatientExtractor`, evaluated against `gold_assertions.jsonl`; constrained LLM verbalizer.
 - **Milestone 4:** 20–30 case benchmark, direct-LLM baseline, metrics.

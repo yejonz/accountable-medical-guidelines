@@ -12,6 +12,7 @@ import json
 import sys
 
 from .decision import evaluate
+from .pipeline import analyze
 from .extraction import build_record, load_cases
 from .rules import RULES, get_rule
 from .verbalize import verbalize
@@ -24,6 +25,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=["json", "text", "both"], default="json")
     p.add_argument("--all", action="store_true", help="summary table of every case x rule with expectations")
     p.add_argument("--list", action="store_true", help="list available cases")
+    p.add_argument("--edit-weights", type=json.loads, default=None,
+                   help='JSON map of predicate -> positive int edit cost for counterfactuals, '
+                        'e.g. \'{"menopausal_status": 5}\'. Omitted predicates are not editable.')
     args = p.parse_args(argv)
 
     cases = load_cases()
@@ -51,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.case not in cases:
         p.error(f"unknown case {args.case!r}; available: {', '.join(cases)}")
 
-    report = evaluate(get_rule(args.rule), build_record(cases[args.case]))
+    report = analyze(get_rule(args.rule), build_record(cases[args.case]), edit_weights=args.edit_weights)
     if args.format in ("json", "both"):
         print(json.dumps(report.model_dump(mode="json"), indent=2))
     if args.format in ("text", "both"):

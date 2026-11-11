@@ -256,6 +256,97 @@ class ConsistencyCheck(_Strict):
     unsat_core_assertion_ids: tuple[str, ...] = ()
 
 
+class CounterfactualOutcome(str, Enum):
+    FOUND = "FOUND"
+    NOT_ELIGIBLE = "NOT_ELIGIBLE"  # baseline is not a determinate APPLICABLE / NOT_APPLICABLE
+    INFEASIBLE = "INFEASIBLE"  # no allowed edit of known facts forces the opposite determinate result
+
+
+class Edit(_Strict):
+    predicate_id: str
+    old_value: AssertionValue
+    new_value: AssertionValue
+    cost: int
+    source_assertion_ids: tuple[str, ...]
+    evidence: tuple[EvidenceRef, ...]
+
+
+class EditSet(_Strict):
+    edits: tuple[Edit, ...]
+    total_cost: int
+    rechecked_result: DecisionStatus
+    verified_flip: bool
+
+
+class StrictCounterfactual(_Strict):
+    """Task A: minimum-cost edits to KNOWN facts forcing the opposite determinate result.
+
+    A logical sensitivity check of the formalization, not a suggestion to change
+    a patient's attributes.
+    """
+
+    kind: Literal["STRICT_KNOWN_FACT_EDIT"] = "STRICT_KNOWN_FACT_EDIT"
+    rule_id: str
+    claim_id: str
+    outcome: CounterfactualOutcome
+    original_result: DecisionStatus
+    target_result: Optional[DecisionStatus] = None
+    edit_weights: dict[str, int] = Field(default_factory=dict)
+    # All minimum-cost edit sets (alternatives), each independently re-verified.
+    minimal_edit_sets: tuple[EditSet, ...] = ()
+    blocking_unresolved_predicates: tuple[str, ...] = ()
+    explanation: str = ""
+    disclaimer: str = (
+        "Artificial logical sensitivity check of the rule formalization; not a suggestion to change "
+        "any patient attribute."
+    )
+
+    @property
+    def verified_flip(self) -> bool:
+        return bool(self.minimal_edit_sets) and all(e.verified_flip for e in self.minimal_edit_sets)
+
+
+class MissingFactOutcome(str, Enum):
+    ANALYZED = "ANALYZED"  # baseline UNDETERMINED
+    NOT_NEEDED = "NOT_NEEDED"  # baseline determinate: remaining unknowns cannot change it
+    NOT_ELIGIBLE = "NOT_ELIGIBLE"  # conflict / inconsistency
+
+
+class SingleFactResolution(_Strict):
+    predicate_id: str
+    value: AssertionValue
+    resulting_status: DecisionStatus
+    resolves: bool
+
+
+class Completion(_Strict):
+    hypothetical: Literal[True] = True
+    assignment: dict[str, AssertionValue]
+    status: DecisionStatus
+
+
+class MissingFactAnalysis(_Strict):
+    """Task B: which unknowns, if learned, could settle an UNDETERMINED result.
+
+    Learning an unknown is NOT an edit of observed evidence and NOT a
+    strict APPLICABLE <-> NOT_APPLICABLE counterfactual.
+    """
+
+    kind: Literal["UNCERTAINTY_RESOLUTION"] = "UNCERTAINTY_RESOLUTION"
+    rule_id: str
+    claim_id: str
+    outcome: MissingFactOutcome
+    original_result: DecisionStatus
+    unresolved_predicates: tuple[str, ...]
+    irrelevant_unresolved_predicates: tuple[str, ...] = ()
+    single_fact_resolutions: tuple[SingleFactResolution, ...] = ()
+    # Minimal sets of predicates whose values, whatever they turn out to be, always settle the claim.
+    sufficient_question_sets: tuple[tuple[str, ...], ...] = ()
+    completions: tuple[Completion, ...] = ()
+    reachable_results: tuple[DecisionStatus, ...] = ()
+    explanation: str = ""
+
+
 class DecisionReport(_Strict):
     rule_id: str
     patient_id: str
@@ -276,7 +367,8 @@ class DecisionReport(_Strict):
     excluded_assertions: tuple[ExcludedAssertion, ...]
     consistency_checks: tuple[ConsistencyCheck, ...]
     assumptions: tuple[str, ...]
-    counterfactuals: tuple[dict, ...] = ()  # Milestone 2
+    counterfactuals: tuple[StrictCounterfactual, ...] = ()
+    missing_facts: Optional[MissingFactAnalysis] = None
     related_context: tuple[str, ...]
     source: dict
     source_version: str
