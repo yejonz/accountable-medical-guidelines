@@ -1,0 +1,23 @@
+[project]
+name = "medical-guidelines"
+version = "0.1.0"
+description = "CS224V research prototype: accountable application of medical guidelines (synthetic data only)"
+requires-python = ">=3.11"
+dependencies = [
+    "z3-solver>=4.12",
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["medical_guidelines"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
