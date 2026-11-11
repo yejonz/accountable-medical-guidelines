@@ -27,6 +27,7 @@ class SyntheticCase:
     case_id: str
     description: str
     tags: tuple[str, ...]
+    split: str  # "dev" (extractors were developed against these) | "heldout"
     notes: tuple[Note, ...]
     expected: dict  # rule_id -> expected outcome spec
 
@@ -48,6 +49,7 @@ def load_cases(fixtures_dir: Path = FIXTURES_DIR) -> dict[str, SyntheticCase]:
             case_id=row["case_id"],
             description=row["description"],
             tags=tuple(row.get("tags", ())),
+            split=row.get("split", "dev"),
             notes=tuple(Note.model_validate(n) for n in row["notes"]),
             expected=row["expected"],
         )

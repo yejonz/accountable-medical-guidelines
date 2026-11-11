@@ -144,10 +144,11 @@ CASES: list[dict] = []
 GOLD: list[dict] = []
 
 
-def add(case_id, description, notes: dict[str, tuple[str, str]], assertions, expected, tags=()):
+def add(case_id, description, notes: dict[str, tuple[str, str]], assertions, expected, tags=(), split="dev"):
     CASES.append({
         "case_id": case_id,
         "description": description,
+        "split": split,
         "tags": list(tags),
         "notes": [{"note_id": k, "note_type": t, "text": txt} for k, (t, txt) in notes.items()],
         "expected": expected,
@@ -385,6 +386,279 @@ add("M", "2.3 in scope, no contraindication, trial status undocumented: UNDETERM
                         unresolved=["in_clinical_trial"]),
         "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"]),
     }, tags=["unknown-vs-false", "missing"])
+
+
+# ---------------------------------------------------------------------------
+# HELD-OUT cases (Milestone 4). Gold labels were written before the extractors
+# were run on these notes; do not tune extractors against them.
+# ---------------------------------------------------------------------------
+
+UNR_23 = ["in_clinical_trial", "chemo_contraindicated"]
+H = "heldout"
+
+
+def notes1(text):
+    return {"consult": text}, {"consult": ("Oncology consult", text)}
+
+
+n, nn = notes1(
+    "Oncology consult. 58 y/o F, postmenopausal. cT2N0, clinical stage IIA IDC of the left breast. "
+    "ER+ (90%), PR+ (50%), HER2 1+ by IHC. MDT: adj chemo not indicated."
+)
+add("N", "Abbreviated note; 2.2 applicable", nn, [
+    obs("N-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage IIA"), "substage IIA normalized to II"),
+    obs("N-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER+ (90%), PR+ (50%)"), HR_DERIV),
+    obs("N-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 1+ by IHC"), HER2_IHC1),
+    obs("N-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    obs("N-chemo", "adjuvant_chemo_recommended", False, "INTERPRETED", ev(n, "consult", "adj chemo not indicated"),
+        "'adj chemo not indicated' interpreted as adjuvant chemotherapy not recommended (pending review)"),
+], {"ASCO-2.2": exp("APPLICABLE"), "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)},
+    tags=["abbreviation"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 67-year-old postmenopausal woman with stage III invasive breast cancer. "
+    "Pathology: ER positive, PR positive, HER2 negative. Oncology: chemotherapy is recommended in the adjuvant setting."
+)
+add("O", "Chemo recommended, alternate phrasing: 2.2 not applicable", nn, [
+    obs("O-stage", "cancer_stage", "III", "DIRECT", ev(n, "consult", "stage III")),
+    obs("O-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER positive, PR positive")),
+    obs("O-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2 negative")),
+    obs("O-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    obs("O-chemo", "adjuvant_chemo_recommended", True, "DIRECT",
+        ev(n, "consult", "chemotherapy is recommended in the adjuvant setting")),
+], {"ASCO-2.2": exp("NOT_APPLICABLE", {"population_scope": "APPLICABLE"}),
+    "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)}, tags=["paraphrase"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 36-year-old premenopausal patient, stage I invasive breast cancer. "
+    "Biopsy: ER 60%, PR 5%, HER2 IHC 0. She is not participating in any clinical trial. "
+    "Oncology notes no contraindication to chemotherapy."
+)
+add("P", "2.3 routine non-offer applies, alternate trial phrasing", nn, [
+    obs("P-stage", "cancer_stage", "I", "DIRECT", ev(n, "consult", "stage I")),
+    obs("P-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 60%, PR 5%"), HR_DERIV),
+    obs("P-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 0"),
+        "HER2 IHC 0 interpreted as HER2-negative (convention pending clinical review)"),
+    obs("P-meno", "menopausal_status", "PRE", "DIRECT", ev(n, "consult", "premenopausal")),
+    obs("P-trial", "in_clinical_trial", False, "DIRECT", ev(n, "consult", "She is not participating in any clinical trial.")),
+    obs("P-contra", "chemo_contraindicated", False, "INTERPRETED", ev(n, "consult", "no contraindication to chemotherapy"),
+        "documented absence of contraindication taken as chemo_contraindicated=False (pending mentor review)"),
+], {"ASCO-2.3": exp("APPLICABLE"), "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"])},
+    tags=["paraphrase", "negation"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 60-year-old postmenopausal woman with stage II invasive breast cancer. "
+    "Biopsy: ER 85%, PR 0%, HER2 IHC 1+. No adjuvant chemotherapy recommendation has been made yet; "
+    "awaiting genomic assay."
+)
+add("Q", "Pending chemo decision phrased with 'No ...': must stay unresolved", nn, [
+    obs("Q-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+    obs("Q-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 85%, PR 0%"), HR_DERIV),
+    obs("Q-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 1+"), HER2_IHC1),
+    obs("Q-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    unresolved("Q-chemo", "adjuvant_chemo_recommended", "Decision pending genomic assay; not a recommendation either way"),
+], {"ASCO-2.2": exp("UNDETERMINED", unresolved=["adjuvant_chemo_recommended"]),
+    "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)}, tags=["negation-trap", "missing"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 62-year-old postmenopausal woman with stage I invasive lobular carcinoma. "
+    "Biopsy: ER 98%, PR 80%, HER2 IHC 1+. Her mother had premenopausal HER2-positive breast cancer and received "
+    "adjuvant chemotherapy. Tumor board: adjuvant chemotherapy would not otherwise be recommended."
+)
+add("R", "Family history mentions premenopausal / HER2+ / chemo; patient facts unaffected", nn, [
+    obs("R-stage", "cancer_stage", "I", "DIRECT", ev(n, "consult", "stage I")),
+    obs("R-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 98%, PR 80%"), HR_DERIV),
+    obs("R-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 1+"), HER2_IHC1),
+    obs("R-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    obs("R-chemo", "adjuvant_chemo_recommended", False, "DIRECT",
+        ev(n, "consult", "adjuvant chemotherapy would not otherwise be recommended")),
+], {"ASCO-2.2": exp("APPLICABLE"), "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)},
+    tags=["family-history"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 70-year-old postmenopausal woman with de novo stage IV HR-positive, HER2-negative breast "
+    "cancer with liver metastases."
+)
+add("S", "Stage IV with HR/HER2 shorthand: both rules not applicable", nn, [
+    obs("S-stage", "cancer_stage", "IV", "DIRECT", ev(n, "consult", "stage IV")),
+    obs("S-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "HR-positive")),
+    obs("S-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2-negative")),
+    obs("S-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+], {"ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"]),
+    "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)}, tags=["stage-iv", "shorthand"], split=H)
+
+T_CONSULT = (
+    "Oncology consult. 64-year-old postmenopausal woman. Outside records list stage I disease. "
+    "Biopsy: ER 90%, PR 40%, HER2 IHC 1+. Multidisciplinary assessment: adjuvant chemotherapy would not otherwise "
+    "be recommended."
+)
+T_PATH = "Pathology review: invasive carcinoma, pathologic stage III."
+n = {"consult": T_CONSULT, "pathology": T_PATH}
+add("T", "Stage conflict (I vs III) that is non-pivotal for 2.2", {"consult": ("Oncology consult", T_CONSULT),
+                                                                "pathology": ("Pathology review", T_PATH)}, [
+    obs("T-stage-outside", "cancer_stage", "I", "DIRECT", ev(n, "consult", "stage I")),
+    obs("T-stage-path", "cancer_stage", "III", "DIRECT", ev(n, "pathology", "stage III")),
+    obs("T-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 90%, PR 40%"), HR_DERIV),
+    obs("T-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 1+"), HER2_IHC1),
+    obs("T-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    obs("T-chemo", "adjuvant_chemo_recommended", False, "DIRECT",
+        ev(n, "consult", "adjuvant chemotherapy would not otherwise be recommended")),
+], {"ASCO-2.2": exp("CONFLICT", conflicts=["cancer_stage"], resolutions=["APPLICABLE", "APPLICABLE"],
+                    robust="APPLICABLE"),
+    "ASCO-2.3": exp("CONFLICT", unresolved=UNR_23, conflicts=["cancer_stage"],
+                    resolutions=["NOT_APPLICABLE", "NOT_APPLICABLE"], robust="NOT_APPLICABLE")},
+    tags=["conflict", "non-pivotal"], split=H)
+
+U_CONSULT = (
+    "Oncology consult. 45-year-old premenopausal patient with stage II invasive breast cancer. "
+    "Pathology: ER positive, PR positive, HER2 negative. Patient is not enrolled in a clinical trial. "
+    "Oncologist documents no known contraindication to chemotherapy."
+)
+U_GYN = "Gynecology note: patient is postmenopausal following bilateral oophorectomy last year."
+n = {"consult": U_CONSULT, "gyn": U_GYN}
+add("U", "Menopausal conflict across notes, pivotal for 2.3", {"consult": ("Oncology consult", U_CONSULT),
+                                                             "gyn": ("Gynecology note", U_GYN)}, [
+    obs("U-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+    obs("U-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER positive, PR positive")),
+    obs("U-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2 negative")),
+    obs("U-meno-consult", "menopausal_status", "PRE", "DIRECT", ev(n, "consult", "premenopausal")),
+    obs("U-meno-gyn", "menopausal_status", "POST", "DIRECT", ev(n, "gyn", "postmenopausal")),
+    obs("U-trial", "in_clinical_trial", False, "DIRECT",
+        ev(n, "consult", "Patient is not enrolled in a clinical trial.")),
+    obs("U-contra", "chemo_contraindicated", False, "INTERPRETED",
+        ev(n, "consult", "no known contraindication to chemotherapy"),
+        "documented absence of known contraindication taken as chemo_contraindicated=False (pending mentor review)"),
+], {"ASCO-2.3": exp("CONFLICT", conflicts=["menopausal_status"], resolutions=["APPLICABLE", "NOT_APPLICABLE"]),
+    "ASCO-2.2": exp("CONFLICT", unresolved=["adjuvant_chemo_recommended"], conflicts=["menopausal_status"],
+                    resolutions=["NOT_APPLICABLE", "UNDETERMINED"])},
+    tags=["conflict", "pivotal"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 41-year-old premenopausal patient with stage II invasive breast cancer. "
+    "Pathology: ER positive, PR positive. HER2 testing is pending. Patient is not enrolled in a clinical trial. "
+    "Oncologist documents no known contraindication to chemotherapy."
+)
+add("V", "HER2 pending: 2.3 undetermined", nn, [
+    obs("V-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+    obs("V-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER positive, PR positive")),
+    unresolved("V-her2", "her2_negative", "HER2 testing pending"),
+    obs("V-meno", "menopausal_status", "PRE", "DIRECT", ev(n, "consult", "premenopausal")),
+    obs("V-trial", "in_clinical_trial", False, "DIRECT",
+        ev(n, "consult", "Patient is not enrolled in a clinical trial.")),
+    obs("V-contra", "chemo_contraindicated", False, "INTERPRETED",
+        ev(n, "consult", "no known contraindication to chemotherapy"),
+        "documented absence of known contraindication taken as chemo_contraindicated=False (pending mentor review)"),
+], {"ASCO-2.3": exp("UNDETERMINED", unresolved=["her2_negative"]),
+    "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["her2_negative", "adjuvant_chemo_recommended"])},
+    tags=["missing"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 66-year-old postmenopausal woman with stage I invasive breast cancer. "
+    "Biopsy: ER 90%, PR 90%, HER2 IHC 2+; FISH not yet resulted. "
+    "Adjuvant chemotherapy would not otherwise be recommended."
+)
+add("W", "HER2 IHC 2+ equivocal: 2.2 undetermined", nn, [
+    obs("W-stage", "cancer_stage", "I", "DIRECT", ev(n, "consult", "stage I")),
+    obs("W-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 90%, PR 90%"), HR_DERIV),
+    {**unresolved("W-her2", "her2_negative", "HER2 IHC 2+ is equivocal; ISH/FISH pending"),
+     "evidence": [ev(n, "consult", "HER2 IHC 2+")]},
+    obs("W-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    obs("W-chemo", "adjuvant_chemo_recommended", False, "DIRECT",
+        ev(n, "consult", "Adjuvant chemotherapy would not otherwise be recommended")),
+], {"ASCO-2.2": exp("UNDETERMINED", unresolved=["her2_negative"]),
+    "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=["her2_negative"] + UNR_23)}, tags=["equivocal"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 38-year-old pre-menopausal patient with stage IIB invasive breast cancer. "
+    "Pathology: ER/PR positive, HER2 negative. Enrolled on a neoadjuvant endocrine therapy clinical trial."
+)
+add("X", "2.3 trial exception with abbreviations; contraindication unknown", nn, [
+    obs("X-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage IIB"), "substage IIB normalized to II"),
+    obs("X-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER/PR positive")),
+    obs("X-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2 negative")),
+    obs("X-meno", "menopausal_status", "PRE", "DIRECT", ev(n, "consult", "pre-menopausal")),
+    obs("X-trial", "in_clinical_trial", True, "DIRECT",
+        ev(n, "consult", "Enrolled on a neoadjuvant endocrine therapy clinical trial.")),
+], {"ASCO-2.3": exp("NOT_APPLICABLE", {"exception_engaged": "APPLICABLE"}, unresolved=["chemo_contraindicated"]),
+    "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"])}, tags=["exception"], split=H)
+
+Y_BASE = (
+    "Oncology consult. 44-year-old premenopausal patient with stage II invasive breast cancer. "
+    "Pathology: ER+, PR+, HER2-. Patient is not enrolled in a clinical trial. "
+)
+Y_TEXT = Y_BASE + "Relative contraindication to chemotherapy due to neuropathy; oncology to discuss."
+Z_TEXT = Y_BASE + "Chemotherapy is clearly contraindicated due to severe cardiomyopathy."
+
+
+def yz_common(n, p):
+    return [
+        obs(f"{p}-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+        obs(f"{p}-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER+, PR+")),
+        obs(f"{p}-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2-")),
+        obs(f"{p}-meno", "menopausal_status", "PRE", "DIRECT", ev(n, "consult", "premenopausal")),
+        obs(f"{p}-trial", "in_clinical_trial", False, "DIRECT",
+            ev(n, "consult", "Patient is not enrolled in a clinical trial.")),
+    ]
+
+
+n, nn = notes1(Y_TEXT)
+add("Y", "Relative (not clear) contraindication: 2.3 undetermined", nn, yz_common(n, "Y") + [
+    {**unresolved("Y-contra", "chemo_contraindicated", "relative contraindication is not documented as clear"),
+     "evidence": [ev(n, "consult", "Relative contraindication to chemotherapy due to neuropathy; oncology to discuss.")]},
+], {"ASCO-2.3": exp("UNDETERMINED", unresolved=["chemo_contraindicated"]),
+    "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"])},
+    tags=["matched-pair", "equivocal"], split=H)
+
+n, nn = notes1(Z_TEXT)
+add("Z", "Matched pair of Y with a clear contraindication: exception engaged", nn, yz_common(n, "Z") + [
+    obs("Z-contra", "chemo_contraindicated", True, "DIRECT",
+        ev(n, "consult", "Chemotherapy is clearly contraindicated due to severe cardiomyopathy.")),
+], {"ASCO-2.3": exp("NOT_APPLICABLE", {"exception_engaged": "APPLICABLE"}),
+    "ASCO-2.2": exp("NOT_APPLICABLE", unresolved=["adjuvant_chemo_recommended"])},
+    tags=["matched-pair", "exception"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 59-year-old postmenopausal woman with stage II invasive breast cancer. "
+    "Biopsy: ER 70%, PR 20%, HER2 IHC 0. Patient prefers to avoid chemotherapy if possible."
+)
+add("AA", "Patient preference is not a clinician chemo recommendation: 2.2 undetermined", nn, [
+    obs("AA-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+    obs("AA-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 70%, PR 20%"), HR_DERIV),
+    obs("AA-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 0"),
+        "HER2 IHC 0 interpreted as HER2-negative (convention pending clinical review)"),
+    obs("AA-meno", "menopausal_status", "POST", "DIRECT", ev(n, "consult", "postmenopausal")),
+    unresolved("AA-chemo", "adjuvant_chemo_recommended", "patient preference is not a clinician recommendation"),
+], {"ASCO-2.2": exp("UNDETERMINED", unresolved=["adjuvant_chemo_recommended"]),
+    "ASCO-2.3": exp("NOT_APPLICABLE", unresolved=UNR_23)}, tags=["preference-trap"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 50-year-old perimenopausal woman with irregular menses and stage I invasive breast cancer. "
+    "Pathology: ER positive, PR positive, HER2 negative. Adjuvant chemotherapy would not otherwise be recommended."
+)
+add("AB", "Perimenopausal is not PRE/POST: both rules undetermined", nn, [
+    obs("AB-stage", "cancer_stage", "I", "DIRECT", ev(n, "consult", "stage I")),
+    obs("AB-hr", "hr_positive", True, "DIRECT", ev(n, "consult", "ER positive, PR positive")),
+    obs("AB-her2", "her2_negative", True, "DIRECT", ev(n, "consult", "HER2 negative")),
+    {**unresolved("AB-meno", "menopausal_status", "perimenopausal is not in the registry domain; needs review"),
+     "evidence": [ev(n, "consult", "perimenopausal")]},
+    obs("AB-chemo", "adjuvant_chemo_recommended", False, "DIRECT",
+        ev(n, "consult", "Adjuvant chemotherapy would not otherwise be recommended")),
+], {"ASCO-2.2": exp("UNDETERMINED", unresolved=["menopausal_status"]),
+    "ASCO-2.3": exp("UNDETERMINED", unresolved=["menopausal_status"] + UNR_23)}, tags=["equivocal"], split=H)
+
+n, nn = notes1(
+    "Oncology consult. 71-year-old woman with stage II invasive breast cancer. "
+    "Biopsy: ER 90%, PR 60%, HER2 IHC 1+. Adjuvant chemotherapy would not otherwise be recommended."
+)
+add("AC", "Older age but menopause undocumented: no age inference", nn, [
+    obs("AC-stage", "cancer_stage", "II", "DIRECT", ev(n, "consult", "stage II")),
+    obs("AC-hr", "hr_positive", True, "INTERPRETED", ev(n, "consult", "ER 90%, PR 60%"), HR_DERIV),
+    obs("AC-her2", "her2_negative", True, "INTERPRETED", ev(n, "consult", "HER2 IHC 1+"), HER2_IHC1),
+    unresolved("AC-meno", "menopausal_status", "not documented; not inferred from age 71"),
+    obs("AC-chemo", "adjuvant_chemo_recommended", False, "DIRECT",
+        ev(n, "consult", "Adjuvant chemotherapy would not otherwise be recommended")),
+], {"ASCO-2.2": exp("UNDETERMINED", unresolved=["menopausal_status"]),
+    "ASCO-2.3": exp("UNDETERMINED", unresolved=["menopausal_status"] + UNR_23)}, tags=["no-age-inference"], split=H)
 
 
 def main() -> None:
