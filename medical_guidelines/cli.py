@@ -15,7 +15,21 @@ from .decision import evaluate
 from .pipeline import analyze
 from .extraction import build_record, load_cases
 from .rules import RULES, get_rule
-from .verbalize import verbalize
+from .verbalize import explain
+
+
+def make_extractor(name: str):
+    if name == "gold":
+        from .extraction import GoldFixtureExtractor
+        return GoldFixtureExtractor()
+    if name == "rules":
+        from .extract_rules import RuleBasedExtractor
+        return RuleBasedExtractor()
+    if name == "llm":
+        from .extract_llm import LLMExtractor
+        from .llm import AnthropicClient
+        return LLMExtractor(AnthropicClient())
+    raise ValueError(name)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +39,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=["json", "text", "both"], default="json")
     p.add_argument("--all", action="store_true", help="summary table of every case x rule with expectations")
     p.add_argument("--list", action="store_true", help="list available cases")
+    p.add_argument("--extractor", choices=["gold", "rules", "llm"], default="gold",
+                   help="source of patient assertions (llm requires the [llm] extra and API credentials)")
+    p.add_argument("--eval-extraction", action="store_true",
+                   help="score --extractor against gold assertions on every fixture case")
+    p.add_argument("--llm-explain", action="store_true",
+                   help="constrained LLM explanation (falls back to template if unfaithful)")
     p.add_argument("--edit-weights", type=json.loads, default=None,
                    help='JSON map of predicate -> positive int edit cost for counterfactuals, '
                         'e.g. \'{"menopausal_status": 5}\'. Omitted predicates are not editable.')
@@ -37,11 +57,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{c.case_id}: {c.description}")
         return 0
 
+    extractor = make_extractor(args.extractor)
+
+    if args.eval_extraction:
+        from .extraction_eval import evaluate_extractor
+        res = evaluate_extractor(extractor, cases)
+        print(json.dumps(res.summary(), indent=2, default=str))
+        return 0
+
     if args.all:
         mismatches = 0
         print(f"{'case':<5}{'rule':<10}{'status':<16}{'expected':<16}")
         for c in cases.values():
-            record = build_record(c)
+            record = build_record(c, extractor)
             for rid in sorted(RULES):
                 r = evaluate(get_rule(rid), record)
                 want = c.expected.get(rid, {}).get("status", "-")
@@ -55,11 +83,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.case not in cases:
         p.error(f"unknown case {args.case!r}; available: {', '.join(cases)}")
 
-    report = analyze(get_rule(args.rule), build_record(cases[args.case]), edit_weights=args.edit_weights)
+    report = analyze(get_rule(args.rule), build_record(cases[args.case], extractor), edit_weights=args.edit_weights)
     if args.format in ("json", "both"):
         print(json.dumps(report.model_dump(mode="json"), indent=2))
     if args.format in ("text", "both"):
-        print(verbalize(report))
+        client = None
+        if args.llm_explain:
+            from .llm import AnthropicClient
+            client = AnthropicClient()
+        exp = explain(report, client)
+        if exp.violations:
+            print(f"[LLM explanation rejected: {list(exp.violations)}; showing template]", file=sys.stderr)
+        print(exp.text)
     return 0
 
 

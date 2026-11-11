@@ -21,7 +21,8 @@ def _fmt_value(v) -> str:
 
 def verbalize(report: DecisionReport) -> str:
     lines = [
-        f"{report.rule_id} [{report.statement_modality.value}] - status: {report.status.value}",
+        f"Status: {report.status.value}",
+        f"Rule: {report.rule_id} [{report.statement_modality.value}]",
         f"Guideline statement (paraphrase, not a quotation): {report.statement_paraphrase}",
         "",
         report.interpretation,
@@ -91,3 +92,106 @@ def verbalize(report: DecisionReport) -> str:
     lines += ["", f"Source: {report.source['location']}, {report.source_version}, doi:{report.source['doi']}",
               f"Review status: {report.review_status}", DISCLAIMER]
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Faithfulness checking and constrained LLM verbalization
+# ---------------------------------------------------------------------------
+
+import json  # noqa: E402
+import re  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+
+_STATUS_LINE = re.compile(r"Status:\s*([A-Z_]+)")
+_QUOTED = re.compile(r"\"([^\"]{4,})\"")
+_FORBIDDEN = [
+    re.compile(p, re.I)
+    for p in (
+        r"\bmust\s+be\s+offered\b",
+        r"\bshould\s+(?!not\s+routinely\b)(?:\w+\s+)?be\s+offered\b",  # 'should be offered' (not 'should not routinely')
+        r"\b(?:is|are)\s+recommended\s+to\s+(?:receive|start|undergo)\b",
+        r"\b(?:the patient|she|he|they)\s+should\s+(?:receive|start|undergo|get)\b",
+        r"\bwe recommend\b",
+        r"\btreatment_recommended\b",
+        r"\bpositively recommends?\s+neoadjuvant\b(?<!not mean the guideline positively recommends neoadjuvant)",
+    )
+]
+
+
+def check_faithfulness(text: str, report: DecisionReport) -> list[str]:
+    """Return violations of the explanation contract (empty list = passes).
+
+    Checks: the stated status equals the solver's; no unqualified positive treatment
+    directive; every double-quoted span is verbatim patient evidence or the rule
+    paraphrase; unresolved predicates are not stated with a value.
+    """
+    v: list[str] = []
+    statuses = _STATUS_LINE.findall(text)
+    if not statuses:
+        v.append("missing 'Status: <LABEL>' line")
+    elif any(s != report.status.value for s in statuses):
+        v.append(f"stated status {statuses} != solver status {report.status.value}")
+
+    low = text.lower()
+    for pat in _FORBIDDEN:
+        for m in pat.finditer(text):
+            window = low[max(0, m.start() - 20): m.start()]
+            if "not " in window[-12:] or "does not mean" in low[max(0, m.start() - 40): m.start()]:
+                continue
+            v.append(f"unqualified directive: {m.group(0)!r}")
+    if report.statement_modality.value == "MAY_OFFER" and re.search(r"\bshould\s+be\s+offered\b", low):
+        v.append("permissive 'may' upgraded to 'should'")
+
+    allowed = [report.statement_paraphrase]
+    for f in report.evidence_trace:
+        allowed += [e.quote for e in f.evidence]
+    for c in report.conflicts:
+        for s in c.sides:
+            allowed += [e.quote for e in s.evidence]
+    for q in _QUOTED.findall(text):
+        if not any(q in a for a in allowed):
+            v.append(f"quoted text not found in evidence or rule source: {q!r}")
+
+    for u in report.unresolved_predicates:
+        if re.search(rf"(?<!\()\b{re.escape(u.predicate_id)}\s*(?:=|is|was)\s*(?!unresolved|unknown|not|undocumented)\w",
+                     text, re.I):
+            v.append(f"unresolved predicate {u.predicate_id} stated with a value")
+    return v
+
+
+LLM_VERBALIZER_SYSTEM = """You explain the output of a formal guideline-applicability checker for a synthetic record.
+Hard rules:
+- The first line must be exactly "Status: <STATUS>" using the status given. Never change or second-guess it.
+- Explain only what the structured result contains. Do not add medical reasoning, facts, or recommendations.
+- Preserve the modality: MAY_OFFER is permissive ("may be offered"), not "should"/"must".
+  SHOULD_NOT_ROUTINELY_OFFER is a qualified recommendation against routine use; an engaged exception is NOT a
+  positive recommendation.
+- When you quote patient evidence, wrap it in double quotes and copy it verbatim from the evidence list.
+- Unresolved predicates are unknown: never state a value for them.
+- End with: "Educational prototype on synthetic data; not medical advice."
+"""
+
+
+def _llm_payload(report: DecisionReport) -> str:
+    keep = ("rule_id", "status", "statement_modality", "statement_paraphrase", "interpretation", "claims",
+            "unresolved_predicates", "conflicts", "conflict_resolutions", "evidence_trace", "related_context")
+    return json.dumps({k: v for k, v in report.model_dump(mode="json").items() if k in keep}, indent=1)
+
+
+@dataclass(frozen=True)
+class Explanation:
+    text: str
+    source: str  # "template" | "llm" | "template_fallback"
+    violations: tuple[str, ...] = ()
+
+
+def explain(report: DecisionReport, client=None) -> Explanation:
+    """Template explanation by default; with an LLM client, an LLM explanation that is
+    accepted only if it passes ``check_faithfulness`` (otherwise the template is used)."""
+    if client is None:
+        return Explanation(verbalize(report), "template")
+    text = client.complete_text(system=LLM_VERBALIZER_SYSTEM, user=_llm_payload(report))
+    violations = tuple(check_faithfulness(text, report))
+    if violations:
+        return Explanation(verbalize(report), "template_fallback", violations)
+    return Explanation(text, "llm")
