@@ -123,6 +123,11 @@ def test_unfaithful_llm_explanation_falls_back_to_template(cid, rule, text, viol
     assert e.text == verbalize(report)
 
 
+def test_quoting_other_report_fields_is_allowed():
+    text = GOOD_A + '\nEvidence is from note "consult"; see "ASCO 1.1-1.2".'
+    assert explain(rep("A", ASCO_2_2), FakeLLMClient(text_response=text)).source == "llm"
+
+
 def test_2_3_routine_non_offer_wording_allowed():
     text = ("Status: APPLICABLE\nPer the paraphrased guideline, neoadjuvant endocrine therapy should not routinely "
             "be offered outside a clinical trial.\nEducational prototype on synthetic data; not medical advice.")
@@ -135,3 +140,15 @@ def test_live_llm_extractor_case_a():  # pragma: no cover
     ex = LLMExtractor(AnthropicClient())
     r = evaluate_extractor(ex, {"A": CASES["A"]})
     assert r.decision_agreement == 1.0
+
+
+@pytest.mark.parametrize("extra,accepted", [
+    ('\nThe modality is "may be offered." It is not a "should" or "must."', True),   # punctuation, modality words
+    ('\nSee the "Population Scope" claim; this is "Permissive, not a mandate."', True),  # case / underscores
+    ('\nThis does **not** mean the guideline positively recommends neoadjuvant therapy.', True),  # markdown
+    ('\nThe note says "stage IV".', False),                                             # fabricated short quote
+    ('\nIt requires "adjuvant chemotherapy not otherwise recommended".', False),         # paraphrase in quotes
+])
+def test_checker_normalization(extra, accepted):
+    e = explain(rep("A", ASCO_2_2), FakeLLMClient(text_response=GOOD_A + extra))
+    assert (e.source == "llm") is accepted, e.violations

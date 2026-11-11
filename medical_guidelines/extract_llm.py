@@ -69,6 +69,14 @@ def registry_prompt(registry: PredicateRegistry) -> str:
     return "\n".join(lines)
 
 
+def extraction_prompt(notes: tuple[Note, ...], registry: PredicateRegistry) -> str:
+    return (
+        "Predicates:\n" + registry_prompt(registry) + "\n\nNotes (JSON):\n"
+        + json.dumps([{"note_id": n.note_id, "note_type": n.note_type, "text": n.text} for n in notes], indent=1)
+        + "\n\nReturn one item per predicate (or per conflicting side)."
+    )
+
+
 @dataclass(frozen=True)
 class Rejection:
     predicate_id: str
@@ -96,12 +104,8 @@ class LLMExtractor:
         self.last_rejections: list[Rejection] = []
 
     def extract(self, case_id: str, notes: tuple[Note, ...], registry: PredicateRegistry) -> tuple[Assertion, ...]:
-        user = (
-            "Predicates:\n" + registry_prompt(registry) + "\n\nNotes (JSON):\n"
-            + json.dumps([{"note_id": n.note_id, "note_type": n.note_type, "text": n.text} for n in notes], indent=1)
-            + "\n\nReturn one item per predicate (or per conflicting side)."
-        )
-        data = self.client.complete_json(system=SYSTEM_PROMPT, user=user, schema=response_schema(registry))
+        data = self.client.complete_json(system=SYSTEM_PROMPT, user=extraction_prompt(notes, registry),
+                                         schema=response_schema(registry))
         texts = {n.note_id: n.text for n in notes}
         self.last_rejections = []
         out: list[Assertion] = []

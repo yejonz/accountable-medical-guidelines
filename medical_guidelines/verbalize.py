@@ -118,12 +118,31 @@ _FORBIDDEN = [
 ]
 
 
+_MODALITY_WORDS = {"should", "must", "may", "shall", "should not", "must not", "may not"}
+
+
+def _norm(s: str) -> str:
+    s = re.sub(r"\s+", " ", s.replace("_", " ")).strip().lower()
+    return s.strip(" .,;:!?'\"()")
+
+
+def _report_strings(obj) -> list[str]:
+    if isinstance(obj, str):
+        return [obj]
+    if isinstance(obj, dict):
+        return [x for k, v in obj.items() for x in [str(k), *_report_strings(v)]]
+    if isinstance(obj, (list, tuple)):
+        return [x for v in obj for x in _report_strings(v)]
+    return [str(obj)]
+
+
 def check_faithfulness(text: str, report: DecisionReport) -> list[str]:
     """Return violations of the explanation contract (empty list = passes).
 
     Checks: the stated status equals the solver's; no unqualified positive treatment
-    directive; every double-quoted span is verbatim patient evidence or the rule
-    paraphrase; unresolved predicates are not stated with a value.
+    directive; every double-quoted span is verbatim text from the structured report
+    (evidence, rule paraphrase, report fields); unresolved predicates are not stated
+    with a value.
     """
     v: list[str] = []
     statuses = _STATUS_LINE.findall(text)
@@ -132,9 +151,10 @@ def check_faithfulness(text: str, report: DecisionReport) -> list[str]:
     elif any(s != report.status.value for s in statuses):
         v.append(f"stated status {statuses} != solver status {report.status.value}")
 
-    low = text.lower()
+    plain = re.sub(r"[*_`]+", "", text)  # markdown emphasis must not hide a negation
+    low = plain.lower()
     for pat in _FORBIDDEN:
-        for m in pat.finditer(text):
+        for m in pat.finditer(plain):
             window = low[max(0, m.start() - 20): m.start()]
             if "not " in window[-12:] or "does not mean" in low[max(0, m.start() - 40): m.start()]:
                 continue
@@ -142,14 +162,17 @@ def check_faithfulness(text: str, report: DecisionReport) -> list[str]:
     if report.statement_modality.value == "MAY_OFFER" and re.search(r"\bshould\s+be\s+offered\b", low):
         v.append("permissive 'may' upgraded to 'should'")
 
-    allowed = [report.statement_paraphrase]
-    for f in report.evidence_trace:
-        allowed += [e.quote for e in f.evidence]
-    for c in report.conflicts:
-        for s in c.sides:
-            allowed += [e.quote for e in s.evidence]
+    # Quotes must be verbatim strings from the structured report (patient evidence, rule paraphrase,
+    # claim descriptions, note IDs, context lines...). Revised after a one-case live smoke test showed
+    # faithful explanations quoting report fields other than evidence spans.
+    # Matching is normalized for case, surrounding punctuation, whitespace and ID underscores
+    # (revised after the first full live run; see results README).
+    allowed = [_norm(a) for a in _report_strings(report.model_dump(mode="json"))]
     for q in _QUOTED.findall(text):
-        if not any(q in a for a in allowed):
+        qn = _norm(q)
+        if not qn or qn in _MODALITY_WORDS:
+            continue
+        if not any(qn in a for a in allowed):
             v.append(f"quoted text not found in evidence or rule source: {q!r}")
 
     for u in report.unresolved_predicates:

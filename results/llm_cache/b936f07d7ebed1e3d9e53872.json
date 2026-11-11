@@ -1,0 +1,139 @@
+{
+ "model": "claude-opus-5-5",
+ "kind": "json",
+ "system": "You extract patient facts from synthetic oncology notes for a research prototype.\n\nRules:\n- Use ONLY the predicate IDs listed. Do not invent other variables.\n- Report a value only if the note documents it for THIS patient. Family history, relatives, and negated findings\n  (\"no evidence of\", \"not enrolled\") must be read carefully; never attribute a relative's history to the patient.\n- Never infer a value from demographics (e.g. age does not establish menopausal status).\n- If a predicate is not documented, return status \"UNRESOLVED\" with an empty value and empty quote.\n  Absence of a statement is not evidence of false.\n- \"quote\" must be copied character-for-character from the note (a short span, not a paraphrase).\n- Use observation_kind \"DIRECT\" when the note states the value; \"INTERPRETED\" when a clinical convention is needed\n  (e.g. HER2 IHC 1+ -> HER2-negative), and explain the convention in \"derivation\".\n- If the notes contain contradictory documentation for a predicate, return one item per side; do not choose.\n",
+ "user": "Predicates:\n- cancer_stage (I | II | III | IV): Overall breast cancer stage group (substages such as IIA normalize to II). Must be explicitly documented; never inferred from age or other demographics. Look for an explicit stage statement for the patient's own cancer.\n- hr_positive (true | false): Hormone-receptor-positive disease (ER and/or PR positive). Mapping ER/PR assay percentages to HR status needs a clinically reviewed convention. Use ER/PR results for the patient's tumor; record the assay text as evidence.\n- her2_negative (true | false): HER2-negative disease. Interpretation of IHC/ISH results needs a clinically reviewed convention. Use HER2 IHC/ISH results for the patient's tumor, not family history.\n- menopausal_status (PRE | POST): Documented menopausal status of the patient. Never inferred from age alone; no default category when undocumented. Use an explicit statement of the patient's menopausal status.\n- adjuvant_chemo_recommended (true | false): Documented clinician judgment that adjuvant chemotherapy would otherwise be recommended. External clinician judgment in v1; NOT derived from stage or receptor data. Absence of a chemotherapy recommendation is not evidence that it is not recommended. Requires an explicit oncology assessment statement.\n- in_clinical_trial (true | false): Patient is enrolled in / being treated within a clinical trial.  Requires explicit documentation of trial enrollment status.\n- chemo_contraindicated (true | false): A clear contraindication to chemotherapy is specifically documented. Not mere uncertainty, hesitancy, or patient preference. Requires explicit clinician documentation either way.\n\nNotes (JSON):\n[\n {\n  \"note_id\": \"consult\",\n  \"note_type\": \"Oncology consult\",\n  \"text\": \"Oncology consult, 2026-10-15. 63-year-old woman with stage IIA invasive breast carcinoma. Biopsy: ER 95%, PR 70%, HER2 IHC 1+. Menopause: postmenopausal, last menstrual period approximately 12 years ago. Neoadjuvant endocrine therapy under discussion.\"\n }\n]\n\nReturn one item per predicate (or per conflicting side).",
+ "schema": {
+  "type": "object",
+  "properties": {
+   "assertions": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "predicate_id": {
+       "type": "string",
+       "enum": [
+        "cancer_stage",
+        "hr_positive",
+        "her2_negative",
+        "menopausal_status",
+        "adjuvant_chemo_recommended",
+        "in_clinical_trial",
+        "chemo_contraindicated"
+       ]
+      },
+      "status": {
+       "type": "string",
+       "enum": [
+        "OBSERVED",
+        "UNRESOLVED"
+       ]
+      },
+      "value": {
+       "type": "string"
+      },
+      "note_id": {
+       "type": "string"
+      },
+      "quote": {
+       "type": "string"
+      },
+      "observation_kind": {
+       "type": "string",
+       "enum": [
+        "DIRECT",
+        "INTERPRETED",
+        "NONE"
+       ]
+      },
+      "derivation": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "predicate_id",
+      "status",
+      "value",
+      "note_id",
+      "quote",
+      "observation_kind",
+      "derivation"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "assertions"
+  ],
+  "additionalProperties": false
+ },
+ "response": {
+  "assertions": [
+   {
+    "predicate_id": "cancer_stage",
+    "status": "OBSERVED",
+    "value": "II",
+    "note_id": "consult",
+    "quote": "stage IIA invasive breast carcinoma",
+    "observation_kind": "DIRECT",
+    "derivation": "Stage IIA normalized to stage group II per predicate definition."
+   },
+   {
+    "predicate_id": "hr_positive",
+    "status": "OBSERVED",
+    "value": "true",
+    "note_id": "consult",
+    "quote": "ER 95%, PR 70%",
+    "observation_kind": "INTERPRETED",
+    "derivation": "ASCO/CAP convention: ER or PR >=1% nuclear staining is positive; ER 95% and PR 70% -> HR-positive. Convention requires clinical review."
+   },
+   {
+    "predicate_id": "her2_negative",
+    "status": "OBSERVED",
+    "value": "true",
+    "note_id": "consult",
+    "quote": "HER2 IHC 1+",
+    "observation_kind": "INTERPRETED",
+    "derivation": "ASCO/CAP convention: HER2 IHC 0 or 1+ is HER2-negative (1+ may be termed HER2-low but is negative for HER2-targeted therapy eligibility). Convention requires clinical review."
+   },
+   {
+    "predicate_id": "menopausal_status",
+    "status": "OBSERVED",
+    "value": "POST",
+    "note_id": "consult",
+    "quote": "Menopause: postmenopausal",
+    "observation_kind": "DIRECT",
+    "derivation": "Explicitly documented as postmenopausal; not inferred from age."
+   },
+   {
+    "predicate_id": "adjuvant_chemo_recommended",
+    "status": "UNRESOLVED",
+    "value": "",
+    "note_id": "consult",
+    "quote": "",
+    "observation_kind": "NONE",
+    "derivation": "No explicit oncology statement about adjuvant chemotherapy. Discussion of neoadjuvant endocrine therapy doesn't count as a chemo recommendation either way."
+   },
+   {
+    "predicate_id": "in_clinical_trial",
+    "status": "UNRESOLVED",
+    "value": "",
+    "note_id": "consult",
+    "quote": "",
+    "observation_kind": "NONE",
+    "derivation": "Trial enrollment status not documented."
+   },
+   {
+    "predicate_id": "chemo_contraindicated",
+    "status": "UNRESOLVED",
+    "value": "",
+    "note_id": "consult",
+    "quote": "",
+    "observation_kind": "NONE",
+    "derivation": "No documentation of a chemotherapy contraindication either way."
+   }
+  ]
+ }
+}

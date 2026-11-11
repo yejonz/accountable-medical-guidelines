@@ -5,9 +5,8 @@ statements **apply** to **synthetic** patient records, and shows the patient fac
 conditions and assumptions behind each result. It is **not** a clinical decision or treatment
 system. All patient notes are fictional.
 
-Status: **Milestones 1–4**, offline portions complete: formal solver, counterfactuals, missing-fact analysis,
-extraction, explanations, and a 29-case benchmark. The LLM components are built and tested with a fake client but
-have **not** been run against a live API yet.
+Status: **Milestones 1–4 complete**: formal solver, counterfactuals, missing-fact analysis, extraction,
+explanations, a 29-case benchmark, and a live run of the LLM extractor, direct-LLM baseline and LLM explanations.
 
 ## Quick start
 
@@ -19,7 +18,8 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/python -m medical_guidelines.cli --case K --rule ASCO-2.2 --extractor rules --format text   # from raw note text
 .venv/bin/python -m medical_guidelines.cli --eval-extraction --extractor rules                       # score vs gold
 .venv/bin/python -m medical_guidelines.cli --benchmark --extractor rules                            # writes results/
-.venv/bin/python -m medical_guidelines.cli --benchmark --extractor llm --baseline --llm-explain      # live API (costs money)
+.venv/bin/python scripts/run_live_benchmark.py                                # live LLM via isolated `claude -p` sessions
+.venv/bin/python scripts/run_live_benchmark.py --backend api                  # ...or via the Anthropic API
 .venv/bin/python -m medical_guidelines.cli --all                                 # every case x rule vs expected
 .venv/bin/python -m pytest -q
 .venv/bin/python scripts/build_fixtures.py                                       # regenerate fixtures/*.jsonl
@@ -50,6 +50,8 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 | `medical_guidelines/cli.py` | CLI |
 | `scripts/build_fixtures.py` | Source of truth for synthetic notes + gold assertions (computes offsets) |
 | `results/benchmark_rules.{md,json}` | Latest offline benchmark (rule-based extractor) |
+| `scripts/run_live_benchmark.py` | Live run: parallel prefetch into the cache, then the benchmark |
+| `results/benchmark_live_llm.{md,json}`, `results/llm_cache/` | Live LLM results; every prompt and response is cached for audit and replay |
 | `fixtures/synthetic_cases.jsonl`, `fixtures/gold_assertions.jsonl` | Generated fixtures |
 
 ## Semantics
@@ -170,12 +172,60 @@ and "not participating in any clinical trial" were missed. There were no wrong o
 so every end-to-end error degrades to `UNDETERMINED` rather than a wrong determinate result. The
 extractor was deliberately **not** tuned on these cases.
 
-Two notes on what these numbers mean:
-- **The gold-facts accuracy checks consistency, not clinical correctness.** It shows that the
-  formalization reproduces the hand-written labels. The same people wrote the rules and the labels,
-  so both need clinical review.
-- **The direct-LLM baseline, the LLM extractor and the LLM explanations are implemented but have not
-  yet been run.** They need API credentials and spend money.
+The gold-facts accuracy checks **consistency, not clinical correctness**. It shows that the formalization
+reproduces the hand-written labels, and the same people wrote both, so both need clinical review.
+
+### Live LLM run (`results/benchmark_live_llm.md`)
+
+**Setup**
+- Model: `claude-opus-5-5`, effort `medium`; 145 calls, 0 failures.
+- Each call was a fresh, isolated headless Claude Code session (`claude -p`): no tools, no settings
+  sources, no MCP servers, an empty working directory, and a replacement system prompt. A probe confirmed
+  that these sessions see no project files, gold labels, CLAUDE.md or memory.
+- Claude Code adds a small harness preamble, so this approximates but is not identical to a raw
+  Messages API call.
+- Reported cost at list price was $3.90.
+- `scripts/run_live_benchmark.py --backend api` runs the same benchmark through the API.
+
+**Results**
+
+| Metric | dev | held-out | all |
+|---|---|---|---|
+| End-to-end accuracy, **LLM extractor + Z3 solver** | 100% (26/26) | 100% (32/32) | 100% (58/58) |
+| LLM extraction slot accuracy / evidence precision | 99% / 100% | 100% / 100% | 100% / 100% |
+| Accuracy, **direct LLM** (same excerpt, notes and label definitions) | 85% (22/26) | 81% (26/32) | 83% (48/58) |
+| Direct-LLM quote grounding | 100% | 100% | 100% |
+| LLM explanations passing the faithfulness check | 25/26 | 29/32 | 54/58 |
+
+**Why the direct LLM missed 10 decisions** (from its own rationales)
+
+| Pattern | Rows | Notes |
+|---|---|---|
+| Inferred menopause from age | H, AC (both rules) | "at 63 she meets the standard age-based definition (age 60 or older)". The spec forbids age inference, but age ≥60 is a common clinical definition of postmenopausal. **Mentor question:** should the registry add a named, labelled `IMPUTED` age policy? |
+| Mapped perimenopausal status | AB (both rules) | Treated it as not postmenopausal (2.2) and as premenopausal (2.3), a common convention. **Mentor question.** |
+| Assumed an unstated fact was false | M (2.3) | "The note does not mention a clinical trial, so I treated this as standard care outside a trial." This is the unknown-vs-false error the formal pipeline is built to avoid. |
+| Non-pivotal conflict | T (both rules), I (2.3) | The baseline noticed the conflict, said it did not change the outcome, and answered with what our `conflict_robust_status` reports. It is scored wrong only because our policy keeps the headline status as `CONFLICT`. Counting these as correct gives 88% (51/58). |
+
+Takeaways:
+- **The architecture's advantage here comes from explicit epistemic policy, not raw extraction
+  ability.** The LLM extractor was nearly perfect. The direct LLM's errors are silent assumptions:
+  plausible defaults applied without saying so.
+- **Several of those assumptions may be clinically reasonable.** The formal system makes each one a
+  visible, reviewable policy choice instead of an implicit guess.
+
+**Faithfulness-checker revisions (disclosed).** The checker was revised twice after seeing live
+outputs, and all results were re-scored from the cache with no new model calls.
+1. After a one-case smoke test (before the full run), quotes may be any verbatim string from the
+   structured report, not only patient evidence.
+2. After the full run:
+   - quote matching normalizes case, surrounding punctuation and ID underscores;
+   - quoted modality words ("should", "must") are allowed;
+   - markdown emphasis is stripped so that "does **not** mean ... positively recommends" is read as negated.
+
+With the original checker, 23 of 58 explanations were rejected; every rejection was a false positive
+of the kinds above. The 4 that remain rejected are real misquotes: the model put a *paraphrase* of the
+2.2 chemotherapy condition in quotation marks. Fabricated patient-evidence quotes, wrong statuses and
+upgraded modality are still rejected (tested).
 
 ## Spec vs. handoff discrepancies (resolved toward the handoff / safety)
 
@@ -200,13 +250,17 @@ Two notes on what these numbers mean:
   `chemo_contraindicated = False` (Cases D, L, M)?
 - **Counterfactual edit weights.** Uniform by default. Should clinician-judgment predicates
   cost less to edit than biological ones?
-- **Conflict policy.** Should a non-pivotal conflict still block the headline status?
+- **Conflict policy.** Should a non-pivotal conflict still block the headline status? In the live run,
+  the direct LLM chose to report the robust answer instead.
+- **Age and perimenopause.** Should menopausal status be imputable from age (e.g. ≥60) under a named
+  policy, and how should "perimenopausal" map? These account for 6 of the direct LLM's 10 misses.
 - `adjuvant_chemo_recommended` is treated as an external clinician judgment, never derived.
 
 ## Not yet built / caveats
 
-- **Live LLM runs:** the direct-LLM baseline, the LLM extractor and the LLM explanations have only
-  been tested with `FakeLLMClient`.
+- **Live API run:** the live numbers above come from Claude Code sessions. A raw Messages API run
+  (`--backend api`) would remove the harness-preamble caveat.
+- **Run-to-run variance:** each prompt was sampled once. Repeat runs would show how much the numbers vary.
 - **Mentor/clinical review** of the rule semantics, the assay conventions and all 29 expected labels.
 - **Extractor coverage:** the omissions found on the held-out split should be fixed only after
   writing a fresh held-out set, so that the next score stays honest.
