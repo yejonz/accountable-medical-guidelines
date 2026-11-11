@@ -26,7 +26,8 @@ def state(text: str) -> dict:
 
 def test_dev_fixtures_match_gold():
     """Development-set score: the extractor was written while looking at these fixtures."""
-    r = evaluate_extractor(EX, load_cases())
+    dev = {cid: c for cid, c in load_cases().items() if c.split == "dev"}
+    r = evaluate_extractor(EX, dev)
     assert r.errors == []
     assert (r.slot_accuracy, r.evidence_precision, r.evidence_recall, r.decision_agreement) == (1.0, 1.0, 1.0, 1.0)
 
