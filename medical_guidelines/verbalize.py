@@ -63,6 +63,28 @@ def verbalize(report: DecisionReport) -> str:
                          "pivotal for this rule, but it still requires review.)")
         else:
             lines.append("  (The conflict is pivotal: different resolutions give different outcomes.)")
+    for cf in report.counterfactuals:
+        lines.append(f"Strict counterfactual on {cf.claim_id} ({cf.outcome.value}; logical sensitivity check, "
+                     "not a suggestion to change the patient):")
+        for es in cf.minimal_edit_sets:
+            edits = "; ".join(f"{e.predicate_id}: {_fmt_value(e.old_value)} -> {_fmt_value(e.new_value)} "
+                              f"(cost {e.cost})" for e in es.edits)
+            lines.append(f"  - {edits} => re-checked {es.rechecked_result.value}, "
+                         f"verified_flip={str(es.verified_flip).lower()}")
+        if not cf.minimal_edit_sets:
+            lines.append(f"  {cf.explanation}")
+    mf = report.missing_facts
+    if mf is not None and mf.outcome.value == "ANALYZED":
+        lines.append("Missing-fact resolution (uncertainty resolution, not a counterfactual):")
+        for s in mf.single_fact_resolutions:
+            lines.append(f"  - if {s.predicate_id} were learned to be {_fmt_value(s.value)}: "
+                         f"{s.resulting_status.value}")
+        if mf.sufficient_question_sets:
+            sets = ", ".join("{" + ", ".join(q) + "}" for q in mf.sufficient_question_sets)
+            lines.append(f"  Minimal sets of facts that would always settle it: {sets}")
+    elif mf is not None and mf.irrelevant_unresolved_predicates:
+        lines.append("Unresolved predicates that cannot change this result: "
+                     + ", ".join(mf.irrelevant_unresolved_predicates))
     if report.related_context:
         lines.append("Related context (not evaluated):")
         lines.extend(f"  - {r}" for r in report.related_context)

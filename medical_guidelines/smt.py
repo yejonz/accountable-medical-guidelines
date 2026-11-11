@@ -50,6 +50,21 @@ class Z3Compiler:
             return x if value else z3.Not(x)
         return x == pred.domain.index(value)
 
+    def const(self, pid: str, value: AssertionValue) -> z3.ExprRef:
+        """Z3 literal for a registry value (used to substitute completions)."""
+        pred = self.registry[pid]
+        pred.validate_value(value)
+        if pred.type is PredicateType.BOOL:
+            return z3.BoolVal(value)
+        return z3.IntVal(pred.domain.index(value))
+
+    def domain_constraint(self, pid: str) -> z3.BoolRef:
+        pred = self.registry[pid]
+        if pred.type is PredicateType.BOOL:
+            return z3.BoolVal(True)
+        x = self.var(pid)
+        return z3.And(x >= 0, x < len(pred.domain))
+
     def decode(self, pid: str, model_value: z3.ExprRef) -> AssertionValue:
         pred = self.registry[pid]
         if pred.type is PredicateType.BOOL:
