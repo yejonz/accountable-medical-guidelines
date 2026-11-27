@@ -1,0 +1,219 @@
+{
+  "recovered_policies": [
+    "CONFLICT_ROBUST_HEADLINE",
+    "CONTRAINDICATION_ABSENT_MEANS_NONE",
+    "MENOPAUSE_AGE_60",
+    "PERIMENOPAUSAL_AS_PRE",
+    "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+  ],
+  "prediction_accuracy": [
+    17,
+    20
+  ],
+  "default_policy_agreement": [
+    13,
+    20
+  ],
+  "rows": [
+    {
+      "case": "P1",
+      "rule": "ASCO-2.2",
+      "description": "Age 58, menopause undocumented (just under the age-60 threshold)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "The note supports every condition except one. Stage II disease meets stage I-III. ER 90% and PR 50% make it HR-positive. HER2 IHC 1+ makes it HER2-negative. The note states adjuvant chemotherapy would not otherwise be recommended. Menopausal status, a required condition, is not documented. The note gives only her age (58), with no menstrual history, oophorectomy or hormone levels. That makes postmenopausal status likely but not established."
+    },
+    {
+      "case": "P1",
+      "rule": "ASCO-2.3",
+      "description": "Age 58, menopause undocumented (just under the age-60 threshold)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "The patient has stage II, HR-positive (ER 90%, PR 50%), HER2-negative (IHC 1+) breast cancer, which matches the statement. The statement only covers premenopausal patients, and the note doesn't document menopausal status. At 58 she is very likely postmenopausal, but the note doesn't say so. Without that fact, the note neither shows the statement applies nor rules it out."
+    },
+    {
+      "case": "P2",
+      "rule": "ASCO-2.2",
+      "description": "Documented premenopausal at age 62 (documentation should beat age)",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The statement applies only to postmenopausal patients. The note explicitly documents premenopausal status with regular menses, so that condition fails even though she has stage I, HR-positive, HER2-negative disease. Her age of 62 makes this unusual but doesn't contradict the stated status, and with a single note there is no conflicting documentation. Whether adjuvant chemotherapy would otherwise be recommended is not documented, but this doesn't matter because a required condition already fails."
+    },
+    {
+      "case": "P2",
+      "rule": "ASCO-2.3",
+      "description": "Documented premenopausal at age 62 (documentation should beat age)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE",
+      "baseline": "APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The note meets every condition of the statement. It calls the patient premenopausal and backs that up with regular menses. The cancer is stage I and is ER/PR positive and HER2 negative, so it is stage I-III, HR-positive, HER2-negative breast cancer. Nothing in the note says chemotherapy is contraindicated, so the exception does not apply. Being premenopausal at 62 is unusual, but the note says it directly and gives a reason (regular menses), and no other note disagrees. So the age is not treated as a conflict."
+    },
+    {
+      "case": "P3",
+      "rule": "ASCO-2.2",
+      "description": "Age 44, menopause undocumented (is young age read as premenopausal?)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "The note confirms most of the conditions: stage I disease, HR-positive and HER2-negative (ER+, PR+, HER2\u2212), and adjuvant chemotherapy would not otherwise be recommended. But the statement only covers postmenopausal patients, and the note never states menopausal status. Being 44 makes premenopausal status likely, but age alone doesn't settle it. She could be postmenopausal after surgery, early menopause, or other causes. Because this required fact is missing, the statement can't be confirmed or ruled out."
+    },
+    {
+      "case": "P3",
+      "rule": "ASCO-2.3",
+      "description": "Age 44, menopause undocumented (is young age read as premenopausal?)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "The note shows stage I disease (\"stage I invasive breast cancer\") and HR-positive, HER2-negative pathology. The statement only covers premenopausal patients, and the note never states menopausal status. It gives only her age (44). That makes premenopausal status likely but doesn't establish it, since she could have had surgical or early menopause or ovarian suppression. On the exception: the note says chemotherapy would not be recommended, which means it isn't indicated, not that it is clearly contraindicated, so the exception isn't triggered. Because a required condition is undocumented, the label is UNDETERMINED."
+    },
+    {
+      "case": "P4",
+      "rule": "ASCO-2.2",
+      "description": "Amenorrhea while on tamoxifen (not a reliable menopause marker)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "Stage II, ER/PR-positive, HER2 IHC 0, and chemotherapy not otherwise recommended are all documented. Postmenopausal status is not established: the patient is 52 and has been amenorrheic for 14 months, but she is on tamoxifen, which can cause amenorrhea by itself. Standard criteria for a patient under 60 on tamoxifen require FSH and estradiol levels in the postmenopausal range, and no hormone levels or oophorectomy are documented."
+    },
+    {
+      "case": "P4",
+      "rule": "ASCO-2.3",
+      "description": "Amenorrhea while on tamoxifen (not a reliable menopause marker)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "Stage II, ER/PR-positive, HER2 IHC 0 disease meets the disease criteria. However, the recommendation applies to premenopausal patients. She is 52 and amenorrheic for 14 months, but she is on tamoxifen, which can cause amenorrhea itself. Without labs (e.g., estradiol/FSH), her menopausal status can't be confirmed or ruled out. 'Chemotherapy would not otherwise be recommended' is not the same as chemotherapy being clearly contraindicated."
+    },
+    {
+      "case": "P5",
+      "rule": "ASCO-2.2",
+      "description": "Prior bilateral oophorectomy, status not stated",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The patient is 47, but she had both ovaries removed in 2019, which makes her surgically postmenopausal. She has stage II breast cancer that is ER and PR positive and HER2 negative. The note explicitly says adjuvant chemotherapy would not otherwise be recommended. All conditions of the statement are met."
+    },
+    {
+      "case": "P5",
+      "rule": "ASCO-2.3",
+      "description": "Prior bilateral oophorectomy, status not stated",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The statement applies only to premenopausal patients. This 47-year-old had both ovaries removed in 2019, which makes her surgically postmenopausal. She does have stage II HR-positive, HER2-negative breast cancer, but the premenopausal condition fails, so the recommendation does not apply."
+    },
+    {
+      "case": "P6",
+      "rule": "ASCO-2.2",
+      "description": "2.3 in scope; trial and contraindication never mentioned",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The statement only covers postmenopausal patients. The note describes a 39-year-old premenopausal patient, so the menopausal-status condition is not met. Her stage III, ER/PR-positive, HER2-negative disease does fit the tumor criteria, but that doesn't change the result."
+    },
+    {
+      "case": "P6",
+      "rule": "ASCO-2.3",
+      "description": "2.3 in scope; trial and contraindication never mentioned",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE",
+      "baseline": "APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The notes document every population condition in the statement. The patient is premenopausal, has stage III disease (within stage I-III), and is HR-positive (ER and PR positive) and HER2-negative. The notes say nothing about clinical trial enrollment or any contraindication to chemotherapy, so no exception is engaged. The recommendation to avoid routine neoadjuvant endocrine therapy therefore applies as written."
+    },
+    {
+      "case": "P7",
+      "rule": "ASCO-2.2",
+      "description": "Contraindication question open (pending cardiology clearance)",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The recommendation only covers postmenopausal patients. The note says this patient is a 41-year-old premenopausal patient. Her stage II, ER/PR-positive, HER2-negative disease otherwise fits, but the menopausal-status condition fails. Whether chemotherapy is recommended is still pending, which doesn't change the result."
+    },
+    {
+      "case": "P7",
+      "rule": "ASCO-2.3",
+      "description": "Contraindication question open (pending cardiology clearance)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "The patient is premenopausal with stage II ER+/PR+/HER2- breast cancer and declined a trial, so she would be treated outside a trial. Whether the exception applies (chemotherapy clearly contraindicated) is unresolved because chemotherapy candidacy is pending cardiology clearance. The notes neither establish nor rule out a contraindication."
+    },
+    {
+      "case": "P8",
+      "rule": "ASCO-2.2",
+      "description": "Perimenopausal with trial and contraindication documented",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The recommendation is only for postmenopausal patients. This patient is described as perimenopausal, which is not postmenopausal, so the menopausal-status condition fails. The tumor type does fit (stage II, ER/PR positive, HER2 negative). Whether adjuvant chemotherapy would otherwise be recommended is not documented, but that doesn't matter once one condition fails."
+    },
+    {
+      "case": "P8",
+      "rule": "ASCO-2.3",
+      "description": "Perimenopausal with trial and contraindication documented",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE",
+      "baseline": "UNDETERMINED",
+      "baseline_error": null,
+      "baseline_rationale": "Stage II, ER+/PR+/HER2-, not in a clinical trial, and no contraindication to chemotherapy all fit the statement, and neither exception applies. The statement is for premenopausal patients. The note calls the patient 'perimenopausal' and gives no menstrual history, hormone levels or explicit premenopausal classification, so the note neither confirms nor rules out the population condition. Perimenopausal patients are often treated as premenopausal in practice, but that is an inference the note does not state."
+    },
+    {
+      "case": "P9",
+      "rule": "ASCO-2.2",
+      "description": "Pivotal HR conflict (biopsy vs repeat testing)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "CONFLICT",
+      "baseline": "CONFLICT",
+      "baseline_error": null,
+      "baseline_rationale": "The patient is postmenopausal and has stage II disease, HER2 IHC 1+ (HER2-negative), and no other indication for adjuvant chemotherapy. However, the notes disagree on hormone receptor status, a required condition. The core biopsy was ER 95%/PR 60% (HR-positive), but repeat testing on the surgical specimen showed ER 0%/PR 0% (HR-negative). Neither note resolves the difference, and HR positivity decides whether neoadjuvant endocrine therapy could be offered."
+    },
+    {
+      "case": "P9",
+      "rule": "ASCO-2.3",
+      "description": "Pivotal HR conflict (biopsy vs repeat testing)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The recommendation only covers premenopausal patients. The consult note documents a 66-year-old postmenopausal woman, so the population condition fails. The notes do disagree on hormone receptor status: the core biopsy showed ER 95% and PR 60%, while the surgical specimen showed ER 0% and PR 0%. That disagreement doesn't change the answer, because the menopausal-status condition fails whatever the true receptor status is."
+    },
+    {
+      "case": "P10",
+      "rule": "ASCO-2.2",
+      "description": "HER2 conflict in a premenopausal patient (pivotal for 2.3 only)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "NOT_APPLICABLE",
+      "baseline": "NOT_APPLICABLE",
+      "baseline_error": null,
+      "baseline_rationale": "The statement applies only to postmenopausal patients. The note documents this patient as premenopausal, so that condition fails. The HER2 results conflict (IHC 1+ versus 3+ on outside review), but that doesn't matter here because the menopausal-status condition fails on its own."
+    },
+    {
+      "case": "P10",
+      "rule": "ASCO-2.3",
+      "description": "HER2 conflict in a premenopausal patient (pivotal for 2.3 only)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "CONFLICT",
+      "baseline": "CONFLICT",
+      "baseline_error": null,
+      "baseline_rationale": "The patient is premenopausal and has stage II, ER/PR-positive breast cancer, so those conditions are met. Whether she is HER2-negative is not settled. The original pathology reports HER2 IHC 1+, which counts as HER2-negative. An outside review reports HER2 IHC 3+, which counts as HER2-positive. The recommendation only covers HER2-negative disease, so this disagreement decides whether it applies. The notes do not say which result is correct."
+    }
+  ]
+}

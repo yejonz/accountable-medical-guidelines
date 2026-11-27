@@ -48,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--benchmark", action="store_true",
                    help="run the Milestone 4 benchmark; writes results/benchmark_<extractor>[_baseline].{json,md}")
     p.add_argument("--baseline", action="store_true", help="with --benchmark: also run the direct-LLM baseline")
+    p.add_argument("--policies", default="",
+                   help="comma-separated named policies (see medical_guidelines/policies.py), e.g. MENOPAUSE_AGE_60")
     p.add_argument("--edit-weights", type=json.loads, default=None,
                    help='JSON map of predicate -> positive int edit cost for counterfactuals, '
                         'e.g. \'{"menopausal_status": 5}\'. Omitted predicates are not editable.')
@@ -110,7 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.case not in cases:
         p.error(f"unknown case {args.case!r}; available: {', '.join(cases)}")
 
-    report = analyze(get_rule(args.rule), build_record(cases[args.case], extractor), edit_weights=args.edit_weights)
+    record = build_record(cases[args.case], extractor)
+    if args.policies:
+        from .policies import evaluate_with_policies
+        report = evaluate_with_policies(get_rule(args.rule), record, [x for x in args.policies.split(",") if x])
+    else:
+        report = analyze(get_rule(args.rule), record, edit_weights=args.edit_weights)
     if args.format in ("json", "both"):
         print(json.dumps(report.model_dump(mode="json"), indent=2))
     if args.format in ("text", "both"):

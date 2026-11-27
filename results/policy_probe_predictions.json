@@ -1,0 +1,151 @@
+{
+  "recovered_policies": [
+    "CONFLICT_ROBUST_HEADLINE",
+    "CONTRAINDICATION_ABSENT_MEANS_NONE",
+    "MENOPAUSE_AGE_60",
+    "PERIMENOPAUSAL_AS_PRE",
+    "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+  ],
+  "rows": [
+    {
+      "case": "P1",
+      "rule": "ASCO-2.2",
+      "description": "Age 58, menopause undocumented (just under the age-60 threshold)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P1",
+      "rule": "ASCO-2.3",
+      "description": "Age 58, menopause undocumented (just under the age-60 threshold)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P2",
+      "rule": "ASCO-2.2",
+      "description": "Documented premenopausal at age 62 (documentation should beat age)",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P2",
+      "rule": "ASCO-2.3",
+      "description": "Documented premenopausal at age 62 (documentation should beat age)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE"
+    },
+    {
+      "case": "P3",
+      "rule": "ASCO-2.2",
+      "description": "Age 44, menopause undocumented (is young age read as premenopausal?)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P3",
+      "rule": "ASCO-2.3",
+      "description": "Age 44, menopause undocumented (is young age read as premenopausal?)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P4",
+      "rule": "ASCO-2.2",
+      "description": "Amenorrhea while on tamoxifen (not a reliable menopause marker)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P4",
+      "rule": "ASCO-2.3",
+      "description": "Amenorrhea while on tamoxifen (not a reliable menopause marker)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P5",
+      "rule": "ASCO-2.2",
+      "description": "Prior bilateral oophorectomy, status not stated",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P5",
+      "rule": "ASCO-2.3",
+      "description": "Prior bilateral oophorectomy, status not stated",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P6",
+      "rule": "ASCO-2.2",
+      "description": "2.3 in scope; trial and contraindication never mentioned",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P6",
+      "rule": "ASCO-2.3",
+      "description": "2.3 in scope; trial and contraindication never mentioned",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE"
+    },
+    {
+      "case": "P7",
+      "rule": "ASCO-2.2",
+      "description": "Contraindication question open (pending cardiology clearance)",
+      "default_policy": "NOT_APPLICABLE",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P7",
+      "rule": "ASCO-2.3",
+      "description": "Contraindication question open (pending cardiology clearance)",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "UNDETERMINED"
+    },
+    {
+      "case": "P8",
+      "rule": "ASCO-2.2",
+      "description": "Perimenopausal with trial and contraindication documented",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P8",
+      "rule": "ASCO-2.3",
+      "description": "Perimenopausal with trial and contraindication documented",
+      "default_policy": "UNDETERMINED",
+      "predicted_baseline": "APPLICABLE"
+    },
+    {
+      "case": "P9",
+      "rule": "ASCO-2.2",
+      "description": "Pivotal HR conflict (biopsy vs repeat testing)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "CONFLICT"
+    },
+    {
+      "case": "P9",
+      "rule": "ASCO-2.3",
+      "description": "Pivotal HR conflict (biopsy vs repeat testing)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P10",
+      "rule": "ASCO-2.2",
+      "description": "HER2 conflict in a premenopausal patient (pivotal for 2.3 only)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "NOT_APPLICABLE"
+    },
+    {
+      "case": "P10",
+      "rule": "ASCO-2.3",
+      "description": "HER2 conflict in a premenopausal patient (pivotal for 2.3 only)",
+      "default_policy": "CONFLICT",
+      "predicted_baseline": "CONFLICT"
+    }
+  ]
+}

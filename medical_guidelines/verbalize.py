@@ -39,7 +39,11 @@ def verbalize(report: DecisionReport) -> str:
         lines.append("Evidence used:")
         for f in report.evidence_trace:
             kinds = "/".join(k.value for k in f.observation_kinds)
-            lines.append(f"  - {f.predicate_id} = {_fmt_value(f.value)} [{f.status.value}, {kinds}]")
+            tag = f"{f.status.value}, {kinds}" if kinds else f.status.value
+            lines.append(f"  - {f.predicate_id} = {_fmt_value(f.value)} [{tag}]")
+            if f.status.value == "IMPUTED":
+                policies = sorted({a.split("::")[1] for a in f.assertion_ids if a.startswith("policy::")})
+                lines.append(f"      assumed under policy {', '.join(policies) or '(unnamed)'}: {'; '.join(f.derivations)}")
             for e in f.evidence:
                 sec = f", {e.section}" if e.section else ""
                 lines.append(f'      "{e.quote}" ({e.note_id}{sec} @{e.offset_start}-{e.offset_end})')
