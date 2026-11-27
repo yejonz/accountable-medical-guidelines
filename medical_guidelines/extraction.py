@@ -42,9 +42,9 @@ def _read_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
-def load_cases(fixtures_dir: Path = FIXTURES_DIR) -> dict[str, SyntheticCase]:
+def load_cases(fixtures_dir: Path = FIXTURES_DIR, filename: str = "synthetic_cases.jsonl") -> dict[str, SyntheticCase]:
     out = {}
-    for row in _read_jsonl(fixtures_dir / "synthetic_cases.jsonl"):
+    for row in _read_jsonl(fixtures_dir / filename):
         out[row["case_id"]] = SyntheticCase(
             case_id=row["case_id"],
             description=row["description"],
@@ -56,18 +56,19 @@ def load_cases(fixtures_dir: Path = FIXTURES_DIR) -> dict[str, SyntheticCase]:
     return out
 
 
-def load_gold_assertions(fixtures_dir: Path = FIXTURES_DIR) -> dict[str, tuple[Assertion, ...]]:
+def load_gold_assertions(fixtures_dir: Path = FIXTURES_DIR,
+                         filename: str = "gold_assertions.jsonl") -> dict[str, tuple[Assertion, ...]]:
     return {
         row["case_id"]: tuple(Assertion.model_validate(a) for a in row["assertions"])
-        for row in _read_jsonl(fixtures_dir / "gold_assertions.jsonl")
+        for row in _read_jsonl(fixtures_dir / filename)
     }
 
 
 class GoldFixtureExtractor:
     """Returns the manually curated gold assertions for a fixture case."""
 
-    def __init__(self, fixtures_dir: Path = FIXTURES_DIR):
-        self._gold = load_gold_assertions(fixtures_dir)
+    def __init__(self, fixtures_dir: Path = FIXTURES_DIR, gold_file: str = "gold_assertions.jsonl"):
+        self._gold = load_gold_assertions(fixtures_dir, gold_file)
 
     def extract(self, case_id: str, notes: tuple[Note, ...], registry: PredicateRegistry) -> tuple[Assertion, ...]:
         assertions = self._gold[case_id]
