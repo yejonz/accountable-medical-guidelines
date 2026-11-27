@@ -5,7 +5,7 @@ statements **apply** to **synthetic** patient records, and shows the patient fac
 conditions and assumptions behind each result. It is **not** a clinical decision or treatment
 system. All patient notes are fictional.
 
-Status: **Milestones 1–4 complete**: formal solver, counterfactuals, missing-fact analysis, extraction,
+Status: **Milestones 1–5 complete**: formal solver, counterfactuals, missing-fact analysis, extraction,
 explanations, a 29-case benchmark, and a live run of the LLM extractor, direct-LLM baseline and LLM explanations.
 
 ## Quick start
@@ -47,6 +47,9 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[de
 | `medical_guidelines/verbalize.py` | Template explanation, `check_faithfulness`, constrained LLM `explain()` with template fallback |
 | `medical_guidelines/baseline.py` | Direct-LLM baseline: same paraphrased excerpt, notes and label definitions; no solver |
 | `medical_guidelines/benchmark.py` | Component-wise metrics per split, failure attribution, markdown report |
+| `medical_guidelines/policies.py` | Named, switchable reasoning policies (imputation + reporting) |
+| `medical_guidelines/policy_analysis.py` | Sensitivity over all policy combinations; recovery of the baseline's implicit policies |
+| `scripts/run_policy_probes.py` | `--analysis`, `--predict` (freeze), `--run` (live probes vs frozen predictions) |
 | `medical_guidelines/cli.py` | CLI |
 | `scripts/build_fixtures.py` | Source of truth for synthetic notes + gold assertions (computes offsets) |
 | `results/benchmark_rules.{md,json}` | Latest offline benchmark (rule-based extractor) |
@@ -226,6 +229,84 @@ With the original checker, 23 of 58 explanations were rejected; every rejection 
 of the kinds above. The 4 that remain rejected are real misquotes: the model put a *paraphrase* of the
 2.2 chemotherapy condition in quotation marks. Fabricated patient-evidence quotes, wrong statuses and
 upgraded modality are still rejected (tested).
+
+## Policy analysis (Milestone 5)
+
+Clinician labels were not available in time, so we tested the *policy choices* themselves. Every
+assumption the default pipeline refuses to make is now a **named, switchable policy**
+(`medical_guidelines/policies.py`):
+
+- **Imputation policies** add `IMPUTED` facts labelled with the policy ID and the note text they
+  relied on. They fire only when the predicate has no value. They never override an observation.
+  An ambiguous mention, such as "relative contraindication" or "pending cardiology clearance",
+  blocks the "absent means none" defaults.
+- **The reporting policy** `CONFLICT_ROBUST_HEADLINE` headlines the robust result of a non-pivotal
+  conflict, but keeps the conflicting evidence in the report for review.
+
+CLI example: `python -m medical_guidelines.cli --case H --rule ASCO-2.2 --policies MENOPAUSE_AGE_60 --format text`.
+
+**1. Sensitivity (`results/policy_analysis.md`).** All 58 decisions were re-run under every policy
+combination (2⁶ = 64).
+- **48/58 decisions are identical under every combination.** The other 10 depend on a policy:
+
+| Policy | Changes on its own |
+|---|---|
+| `MENOPAUSE_AGE_60` | H and AC under both rules: UNDETERMINED → determinate |
+| `PERIMENOPAUSAL_AS_PRE` | AB 2.2 |
+| `TRIAL_ABSENT_MEANS_NOT_ENROLLED` | M 2.3 |
+| `CONFLICT_ROBUST_HEADLINE` | T under both rules, I 2.3 |
+| `CONTRAINDICATION_ABSENT_MEANS_NONE` | nothing alone. Together with perimenopausal→PRE and the trial default it flips AB 2.3, and all three are needed. |
+| `MENOPAUSE_BILATERAL_OOPHORECTOMY` | nothing in the benchmark (added after the probes) |
+
+**2. Recovering the direct LLM's implicit policies.** With default policies, the formal system
+agrees with the direct-LLM baseline on 48/58 decisions. With five named policies it agrees on
+**58/58**: age ≥60 → POST, perimenopausal → PRE, trial not mentioned → not enrolled,
+contraindication not mentioned → none, and robust conflict headline. Those five assumptions fully
+account for every disagreement. *Caveat:* we wrote the policies after reading the baseline's
+rationales, so this step is post hoc.
+
+**3. Held-out test of the recovered policies (`results/policy_probes.md`).** Ten new probe cases
+(`fixtures/policy_probes*.jsonl`) were written to test those policies at their edges: age 58 and
+age 44 with no menopause documented, documented PRE at age 62, amenorrhea on tamoxifen,
+oophorectomy, unmentioned trial status, a pending-clearance contraindication, perimenopausal
+status, and pivotal vs non-pivotal conflicts. The predictions were committed (`4685ccf`) before
+the baseline saw the probes.
+- **The recovered policies predicted the baseline on 17/20 probe decisions.** The no-assumption
+  default predicts only 13/20.
+- **Confirmed behaviour:** the age inference has a threshold of about 60; no premenopausal status
+  is inferred from youth; documentation beats age; amenorrhea on tamoxifen is not treated as
+  menopause; an ambiguous contraindication blocks the default; pivotal conflicts are still flagged.
+- **A new implicit policy (P5):** the baseline treats prior bilateral oophorectomy as
+  postmenopausal. That is a standard clinical criterion, and it is now available as
+  `MENOPAUSE_BILATERAL_OOPHORECTOMY`.
+- **An inconsistency (P8):** for a perimenopausal patient, the baseline treated her as *not
+  postmenopausal* for 2.2 but would not treat her as *premenopausal* for 2.3. In benchmark case AB
+  it did map perimenopausal to premenopausal for 2.3. Its implicit policy is applied
+  inconsistently, which a named policy cannot do. This is a single sample, so it may partly be
+  sampling noise.
+
+**Sources checked (Nov 2026).** These are the conventions the policies and gold labels rely on,
+checked against published text.
+
+| Convention | Status | Citation |
+|---|---|---|
+| Menopause: age ≥60, prior bilateral oophorectomy, or amenorrhea ≥12 mo at age <60 *without* chemo, tamoxifen, toremifene or ovarian suppression plus postmenopausal FSH/estradiol; on tamoxifen at age <60, FSH/estradiol are required | Verified through secondary sources (NCCN itself needs a login) | NCCN Breast "Definition of Menopause", quoted in SEOM 2018 guideline Table 5, *Clin Transl Oncol* 2019;21:31–45, doi:10.1007/s12094-018-02010-w |
+| Perimenopausal → premenopausal | **No authoritative source found** | ABC5 (*Ann Oncol* 2020;31:1623–49) groups pre- and perimenopausal women only for advanced disease with ovarian suppression |
+| HER2 IHC 0/1+ negative, 2+ equivocal (ISH required), 3+ positive | Verified | Wolff et al., *JCO* 2018;36:2105–22, doi:10.1200/JCO.2018.77.8738; affirmed 2023, *JCO* 41:3867–72, doi:10.1200/JCO.22.02864. The 2023 update says it is "premature to create new result categories (eg, HER2-Low)". |
+| ER/PgR ≥1% positive (1–10% "ER Low Positive" applies to ER only) | Verified | Allison et al., *JCO* 2020;38:1346–66, doi:10.1200/JCO.19.02309 |
+| ASCO 2.2 / 2.3 wording | **Not verified** | The DOI 10.1200/JCO-26-02034 resolves to Caswell-Jin JL et al., "Medical Therapy for HR+/HER2− Stage I–III Breast Cancer: ASCO Living Guideline, Version 2026.1.0", *JCO* 2026, but the full text is behind access controls. In the earlier Korde et al. 2021 guideline (*JCO* 39:1485–505, Recs 4.2/4.3), the premenopausal recommendation reads "should not be routinely offered outside of a clinical trial", with **no** chemotherapy-contraindication exception. Our 2.3 exception therefore depends on the 2026 text, which needs to be read through library access. |
+
+Notes on fit:
+- **NCCN supports two of the policies.** It covers `MENOPAUSE_AGE_60` and
+  `MENOPAUSE_BILATERAL_OOPHORECTOMY`, so both are standard criteria rather than guesses.
+- **NCCN agrees with the probe P4 label.** Its tamoxifen caveat is why P4 (amenorrhea on
+  tamoxifen at age 52) is labelled UNDETERMINED, and the direct LLM agreed.
+- **`PERIMENOPAUSAL_AS_PRE` has no citable support.**
+
+**Takeaway.** The direct LLM is not simply less accurate. It applies a mostly consistent set of
+unstated policies: plausible defaults, some of them standard clinical criteria, applied silently
+and sometimes inconsistently. The formal system turns each one into a named switch whose effect on
+every decision can be measured. Which policies to adopt is a clinical decision we have not made.
 
 ## Spec vs. handoff discrepancies (resolved toward the handoff / safety)
 

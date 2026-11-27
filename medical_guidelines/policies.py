@@ -97,6 +97,20 @@ def _impute_age(record: PatientRecord) -> list[Assertion]:
                      [_ev(note, s, m)])]
 
 
+_OOPH = re.compile(r"\bbilateral\s+(?:salpingo-)?oophorectomy\b", re.I)
+
+
+def _impute_oophorectomy(record: PatientRecord) -> list[Assertion]:
+    if _has_value(record, "menopausal_status"):
+        return []
+    hits = _find(record, _OOPH)
+    if not hits:
+        return []
+    note, s, m = hits[0]
+    return [_imputed("MENOPAUSE_BILATERAL_OOPHORECTOMY", "menopausal_status", "POST",
+                     "prior bilateral oophorectomy treated as postmenopausal", [_ev(note, s, m)])]
+
+
 _PERI = re.compile(r"\bperi-?menopausal\b", re.I)
 
 
@@ -124,11 +138,16 @@ def _absent_default(policy_id: str, pid: str, value, why: str):
 POLICIES: dict[str, Policy] = {p.id: p for p in (
     Policy("MENOPAUSE_AGE_60", "IMPUTATION",
            "If menopausal status is undocumented and the note gives an age of 60 or older, treat as postmenopausal.",
-           "Mirrors the age criterion in the NCCN definition of menopause (source verification pending).",
+           "Mirrors the 'age >= 60' criterion of the NCCN Breast Cancer Guidelines, 'Definition of Menopause' (verified via secondary sources quoting it: SEOM 2018 guideline Table 5, Clin Transl Oncol 2019;21:31-45, doi:10.1007/s12094-018-02010-w).",
            "menopausal_status", _impute_age),
+    Policy("MENOPAUSE_BILATERAL_OOPHORECTOMY", "IMPUTATION",
+           "If menopausal status is not stated but a prior bilateral oophorectomy is documented, treat as postmenopausal.",
+           "Mirrors the 'prior bilateral oophorectomy' criterion of the NCCN Breast Cancer Guidelines, 'Definition of Menopause' (verified via secondary sources quoting it: SEOM 2018 guideline Table 5, Clin Transl Oncol 2019;21:31-45, doi:10.1007/s12094-018-02010-w). "
+           "Discovered from the direct LLM's behaviour on policy probe P5, after predictions were frozen.",
+           "menopausal_status", _impute_oophorectomy),
     Policy("PERIMENOPAUSAL_AS_PRE", "IMPUTATION",
            "Treat a documented 'perimenopausal' status as premenopausal.",
-           "Common practice for endocrine-therapy decisions (no authoritative source confirmed yet).",
+           "No authoritative source found; an informal convention only (ABC5 groups pre- and perimenopausal women only in the advanced, ovarian-suppression setting).",
            "menopausal_status", _impute_peri),
     Policy("TRIAL_ABSENT_MEANS_NOT_ENROLLED", "IMPUTATION",
            "If the notes never mention a clinical trial, treat the patient as not enrolled.",

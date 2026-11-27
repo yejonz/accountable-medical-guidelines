@@ -1,0 +1,44 @@
+{
+ "model": "claude-opus-5-5",
+ "kind": "json",
+ "system": "You decide whether a clinical guideline statement applies to a synthetic patient record.\nThis is an educational research exercise on synthetic data, not medical advice.\n\nAnswer with exactly one label:\n- APPLICABLE: the notes establish that every condition of the statement holds (for a statement with exception\n  clauses, the statement applies as written and no exception is engaged).\n- NOT_APPLICABLE: the notes establish that at least one condition fails (or an exception is engaged).\n- UNDETERMINED: the notes neither establish nor rule out the statement because relevant facts are undocumented.\n- CONFLICT: the notes contradict each other on a fact that matters for the statement.\n\nUse only what the notes document about this patient. Quote the note text you relied on verbatim.\n",
+ "user": "Guideline: ASCO Living Breast Cancer Guideline ASCO 2026.1.0, Table 6, Clinical Question 2, Recommendation 2.3.\nStatement (paraphrase): For premenopausal patients with stage I-III HR-positive, HER2-negative breast cancer, neoadjuvant endocrine therapy should not routinely be offered outside of a clinical trial unless chemotherapy is clearly contraindicated.\n\nNotes (JSON):\n[\n {\n  \"note_id\": \"consult\",\n  \"note_type\": \"Oncology consult\",\n  \"text\": \"Oncology consult. 66-year-old postmenopausal woman with stage II invasive breast cancer. Core biopsy: ER 95%, PR 60%, HER2 IHC 1+. Adjuvant chemotherapy would not otherwise be recommended.\"\n },\n {\n  \"note_id\": \"addendum\",\n  \"note_type\": \"Pathology addendum\",\n  \"text\": \"Pathology addendum: repeat testing on the surgical specimen shows ER 0%, PR 0%.\"\n }\n]",
+ "schema": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "APPLICABLE",
+     "NOT_APPLICABLE",
+     "UNDETERMINED",
+     "CONFLICT"
+    ]
+   },
+   "rationale": {
+    "type": "string"
+   },
+   "evidence_quotes": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "required": [
+   "status",
+   "rationale",
+   "evidence_quotes"
+  ],
+  "additionalProperties": false
+ },
+ "response": {
+  "status": "NOT_APPLICABLE",
+  "rationale": "The recommendation only covers premenopausal patients. The consult note documents a 66-year-old postmenopausal woman, so the population condition fails. The notes do disagree on hormone receptor status: the core biopsy showed ER 95% and PR 60%, while the surgical specimen showed ER 0% and PR 0%. That disagreement doesn't change the answer, because the menopausal-status condition fails whatever the true receptor status is.",
+  "evidence_quotes": [
+   "66-year-old postmenopausal woman with stage II invasive breast cancer.",
+   "Core biopsy: ER 95%, PR 60%, HER2 IHC 1+.",
+   "repeat testing on the surgical specimen shows ER 0%, PR 0%."
+  ]
+ }
+}

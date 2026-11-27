@@ -3,12 +3,17 @@
     "MENOPAUSE_AGE_60": {
       "kind": "IMPUTATION",
       "summary": "If menopausal status is undocumented and the note gives an age of 60 or older, treat as postmenopausal.",
-      "source": "Mirrors the age criterion in the NCCN definition of menopause (source verification pending)."
+      "source": "Mirrors the 'age >= 60' criterion of the NCCN Breast Cancer Guidelines, 'Definition of Menopause' (verified via secondary sources quoting it: SEOM 2018 guideline Table 5, Clin Transl Oncol 2019;21:31-45, doi:10.1007/s12094-018-02010-w)."
+    },
+    "MENOPAUSE_BILATERAL_OOPHORECTOMY": {
+      "kind": "IMPUTATION",
+      "summary": "If menopausal status is not stated but a prior bilateral oophorectomy is documented, treat as postmenopausal.",
+      "source": "Mirrors the 'prior bilateral oophorectomy' criterion of the NCCN Breast Cancer Guidelines, 'Definition of Menopause' (verified via secondary sources quoting it: SEOM 2018 guideline Table 5, Clin Transl Oncol 2019;21:31-45, doi:10.1007/s12094-018-02010-w). Discovered from the direct LLM's behaviour on policy probe P5, after predictions were frozen."
     },
     "PERIMENOPAUSAL_AS_PRE": {
       "kind": "IMPUTATION",
       "summary": "Treat a documented 'perimenopausal' status as premenopausal.",
-      "source": "Common practice for endocrine-therapy decisions (no authoritative source confirmed yet)."
+      "source": "No authoritative source found; an informal convention only (ABC5 groups pre- and perimenopausal women only in the advanced, ovarian-suppression setting)."
     },
     "TRIAL_ABSENT_MEANS_NOT_ENROLLED": {
       "kind": "IMPUTATION",
@@ -27,7 +32,7 @@
     }
   },
   "n_decisions": 58,
-  "n_combinations": 32,
+  "n_combinations": 64,
   "robust_decisions": 48,
   "policy_dependent": [
     "AB/ASCO-2.2",
@@ -68,6 +73,7 @@
         "to": "NOT_APPLICABLE"
       }
     ],
+    "MENOPAUSE_BILATERAL_OOPHORECTOMY": [],
     "PERIMENOPAUSAL_AS_PRE": [
       {
         "case": "AB",
@@ -148,7 +154,28 @@
       {
         "policies": [
           "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 58
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_AGE_60",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 57
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
           "PERIMENOPAUSAL_AS_PRE",
           "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
         ],
@@ -173,6 +200,24 @@
       {
         "policies": [
           "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 56
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 56
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
           "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "MENOPAUSE_AGE_60",
           "PERIMENOPAUSAL_AS_PRE"
@@ -191,7 +236,35 @@
       {
         "policies": [
           "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 56
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 56
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
           "MENOPAUSE_AGE_60"
+        ],
+        "agree": 55
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
         ],
         "agree": 55
       },
@@ -200,6 +273,15 @@
           "CONFLICT_ROBUST_HEADLINE",
           "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "MENOPAUSE_AGE_60"
+        ],
+        "agree": 55
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
         ],
         "agree": 55
       },
@@ -214,7 +296,26 @@
       },
       {
         "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 55
+      },
+      {
+        "policies": [
+          "MENOPAUSE_AGE_60",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 54
+      },
+      {
+        "policies": [
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
           "PERIMENOPAUSAL_AS_PRE",
           "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
         ],
@@ -231,6 +332,16 @@
       },
       {
         "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 54
+      },
+      {
+        "policies": [
           "MENOPAUSE_AGE_60",
           "PERIMENOPAUSAL_AS_PRE"
         ],
@@ -239,6 +350,22 @@
       {
         "policies": [
           "MENOPAUSE_AGE_60",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 53
+      },
+      {
+        "policies": [
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 53
+      },
+      {
+        "policies": [
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
           "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
         ],
         "agree": 53
@@ -269,7 +396,41 @@
       },
       {
         "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 53
+      },
+      {
+        "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 53
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 53
+      },
+      {
+        "policies": [
           "MENOPAUSE_AGE_60"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
         ],
         "agree": 52
       },
@@ -296,6 +457,30 @@
       },
       {
         "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_AGE_60",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
           "CONFLICT_ROBUST_HEADLINE",
           "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "PERIMENOPAUSAL_AS_PRE"
@@ -306,6 +491,24 @@
         "policies": [
           "CONFLICT_ROBUST_HEADLINE",
           "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 52
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
           "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
         ],
         "agree": 52
@@ -319,7 +522,22 @@
       {
         "policies": [
           "CONFLICT_ROBUST_HEADLINE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
+        ],
+        "agree": 51
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
           "CONTRAINDICATION_ABSENT_MEANS_NONE"
+        ],
+        "agree": 51
+      },
+      {
+        "policies": [
+          "CONFLICT_ROBUST_HEADLINE",
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
         ],
         "agree": 51
       },
@@ -333,6 +551,23 @@
       },
       {
         "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 51
+      },
+      {
+        "policies": [
+          "PERIMENOPAUSAL_AS_PRE",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 50
+      },
+      {
+        "policies": [
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
           "PERIMENOPAUSAL_AS_PRE",
           "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
         ],
@@ -352,6 +587,20 @@
       },
       {
         "policies": [
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 49
+      },
+      {
+        "policies": [
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 49
+      },
+      {
+        "policies": [
           "CONTRAINDICATION_ABSENT_MEANS_NONE",
           "PERIMENOPAUSAL_AS_PRE"
         ],
@@ -365,7 +614,29 @@
         "agree": 49
       },
       {
+        "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "PERIMENOPAUSAL_AS_PRE"
+        ],
+        "agree": 49
+      },
+      {
+        "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY",
+          "TRIAL_ABSENT_MEANS_NOT_ENROLLED"
+        ],
+        "agree": 49
+      },
+      {
         "policies": [],
+        "agree": 48
+      },
+      {
+        "policies": [
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
+        ],
         "agree": 48
       },
       {
@@ -373,10 +644,18 @@
           "CONTRAINDICATION_ABSENT_MEANS_NONE"
         ],
         "agree": 48
+      },
+      {
+        "policies": [
+          "CONTRAINDICATION_ABSENT_MEANS_NONE",
+          "MENOPAUSE_BILATERAL_OOPHORECTOMY"
+        ],
+        "agree": 48
       }
     ],
     "marginal_gain_from_default": {
       "MENOPAUSE_AGE_60": 4,
+      "MENOPAUSE_BILATERAL_OOPHORECTOMY": 0,
       "PERIMENOPAUSAL_AS_PRE": 1,
       "TRIAL_ABSENT_MEANS_NOT_ENROLLED": 1,
       "CONTRAINDICATION_ABSENT_MEANS_NONE": 0,
