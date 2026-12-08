@@ -10,8 +10,26 @@ explanations, a 29-case benchmark, and a live run of the LLM extractor, direct-L
 
 ## Quick start
 
+From the repo root, install the dependencies with `uv`:
+
 ```shell
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
+```
+
+### Run Case H with the age policy off and on
+
+Case H's note gives the patient's age as 63 and leaves menopausal status undocumented. Both commands use the rule-based extractor on the same note and run without an API key.
+
+```shell
+.venv/bin/python -m medical_guidelines.cli --case H --rule ASCO-2.2 --extractor rules --format text
+.venv/bin/python -m medical_guidelines.cli --case H --rule ASCO-2.2 --extractor rules --format text --policies MENOPAUSE_AGE_60
+```
+
+The first run returns `UNDETERMINED` and lists `menopausal_status` as the missing fact. The second returns `APPLICABLE`. Under **Evidence used**, it marks `menopausal_status = POST` as `IMPUTED` and quotes “63-year-old” to show which detail in the note triggered the policy.
+
+### Other commands
+
+```shell
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2              # JSON report
 .venv/bin/python -m medical_guidelines.cli --case E --rule ASCO-2.3 --format text
 .venv/bin/python -m medical_guidelines.cli --case A --rule ASCO-2.2 --edit-weights '{"menopausal_status": 5, "adjuvant_chemo_recommended": 1}'
